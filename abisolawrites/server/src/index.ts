@@ -95,11 +95,11 @@ const ROUTE_META: Record<string, RouteMeta> = {
   },
   "/book/run-the-node": {
     title: "COINS THAT PAY RENT MONEY! — A Beginner's Guide to Crypto Nodes and Passive Income — Abisola Writes",
-    description: "Crypto networks pay regular people to help run them. A Crypto Yuntie book by ABISOLA: the Algorand, Ethereum, and Avalanche nodes, Zcash mining, and the coins that pay you just for staking them. 8 chapters. Read Chapter One free; unlock for $8.88, one-time.",
+    description: "Crypto networks pay regular people to help run them. A Crypto Yuntie book by ABISOLA, second edition: the Algorand, Ethereum, and Avalanche nodes, Zcash mining, masternodes and DePIN, and the coins that pay you just for staking them. 16 chapters. Read the Introduction and Chapter One free; unlock for $8.88, one-time.",
   },
   "/reader/nodebook": {
     title: "Read COINS THAT PAY RENT MONEY! — Abisola Writes",
-    description: "Read COINS THAT PAY RENT MONEY! in the Abisola Writes Library. Chapter One is free; unlock all 8 chapters for $8.88, one-time.",
+    description: "Read COINS THAT PAY RENT MONEY! in the Abisola Writes Library. The Introduction and Chapter One are free; unlock all 16 chapters plus the appendices for $8.88, one-time.",
   },
   "/book/they-tried-to-kill-xrp": {
     title: "They Tried to Kill XRP — A Crypto Yuntie Book by ABISOLA — Abisola Writes",

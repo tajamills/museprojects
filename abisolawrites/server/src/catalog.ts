@@ -72,7 +72,7 @@ export const CATALOG: Record<string, CatalogItem> = {
   nodebook: {
     id: "nodebook",
     name: "COINS THAT PAY RENT MONEY! (full unlock)",
-    description: "All 8 chapters, yours to keep, forever.",
+    description: "All 16 chapters plus the conclusion, appendices, and worksheet, yours to keep, forever.",
     amountCents: 888,
     returnPath: "/reader/nodebook",
   },

@@ -29,8 +29,10 @@
 //   Node Book      ~/workspace/abisola-books/node-book/manuscript.md
 //                  ("COINS THAT PAY RENT MONEY! — A Beginner's Guide to
 //                  Crypto Nodes and Passive Income", a Crypto Yuntie book by
-//                  ABISOLA, added Dec 10, 2026: all 8 chapters, Chapter One
-//                  free, the rest paid — the Trust one-free-chapter model.)
+//                  ABISOLA, added Dec 10, 2026; second edition the same day:
+//                  Introduction + 16 chapters + Conclusion + Appendices A–D
+//                  + About pages, Introduction and Chapter One free, the
+//                  rest paid — the Doors front-matter model.)
 //
 // Chapter order/labels/free flags mirror client/src/data/books.ts exactly.
 // Run: node scripts/build-content.mjs  (re-run whenever a manuscript changes)
@@ -223,28 +225,50 @@ async function buildNodeBook() {
     return `- ${cells.join(" — ")}`;
   }).join("\n");
   const map = sectionMap(md);
-  // Chapter titles mirror books.ts exactly; the source headings are
-  // "Chapter N: <title>". Split: Chapter One free, the rest paid.
+  // v2 (Dec 10, 2026): second edition, revised and expanded — Introduction
+  // + 16 chapters + Conclusion + Appendices A–D + About pages. Unit labels
+  // and titles mirror books.ts exactly; the source headings are
+  // "Chapter N: <title>" / "Appendix X: <title>". Split (mirrors the Doors
+  // front-matter model): the Introduction AND Chapter One are free, every
+  // later unit is paid.
   const titles = [
     "What a Node Is — and Why Networks Pay Regular People to Run Them",
-    "The Algorand Participation Node — The Beginner's Node",
-    "Ethereum — The 32 ETH Validator, and the Easier Doors In",
-    "The Avalanche Validator — 2,000 AVAX and a Real Commitment",
-    "Zcash — No Staking Here. The Passive Route Is Mining.",
+    "Where the Yield Actually Comes From",
+    "How Much Crypto Does It Take to Pay Your Rent?",
+    "The Master Comparison — Every Paying Route, Side by Side",
+    "Algorand — The Beginner's Node",
+    "Ethereum — The Validator and the Easier Doors In",
+    "Avalanche — A Real Commitment",
+    "Zcash and Bitcoin — Earning Through Mining",
     "Coins That Pay You for Holding Them — Staking, Plain and Simple",
-    "Home Machine or Rented Server? — And the Safety Rule That Protects Everything",
-    "Risks and Honest Math — Read This Before You Spend a Dime",
+    "Masternodes and Decentralized Infrastructure — Getting Paid to Be the Plumbing",
+    "Home Machine or Rented Server?",
+    "Wallets, Keys, and Protecting Your Money",
+    "Turning Crypto Rewards Into Rent Money",
+    "Risks, Scams, and Honest Math",
+    "Taxes and Tracking Your Rewards",
+    "Your First 30 Days — An Action Plan",
   ];
-  const chapters = titles.map((title, i) => ({
-    label: `Chapter ${NUM[i]}`,
-    title,
-    free: i === 0,
-    text: findSection(map, (h) => h.startsWith(`chapter ${i + 1}:`), `Node Book Chapter ${NUM[i]}`),
-  }));
+  const chapters = [
+    { label: "Introduction", title: "Make Your Crypto Work for You", free: true, text: findSection(map, (h) => h.startsWith("introduction"), "Node Book Introduction") },
+    ...titles.map((title, i) => ({
+      label: `Chapter ${NUM[i]}`,
+      title,
+      free: i === 0,
+      text: findSection(map, (h) => h.startsWith(`chapter ${i + 1}:`), `Node Book Chapter ${NUM[i]}`),
+    })),
+    { label: "Conclusion", title: "Run the Node. Earn the Reward. Keep Your Eyes Open.", free: false, text: findSection(map, (h) => h.startsWith("conclusion"), "Node Book Conclusion") },
+    { label: "Appendix A", title: "The Rent-Money Worksheet", free: false, text: findSection(map, (h) => h.startsWith("appendix a:"), "Node Book Appendix A") },
+    { label: "Appendix B", title: "Node Setup and Maintenance Checklist", free: false, text: findSection(map, (h) => h.startsWith("appendix b:"), "Node Book Appendix B") },
+    { label: "Appendix C", title: "Official Websites and Useful Tools", free: false, text: findSection(map, (h) => h.startsWith("appendix c:"), "Node Book Appendix C") },
+    { label: "Appendix D", title: "Glossary", free: false, text: findSection(map, (h) => h.startsWith("appendix d:"), "Node Book Appendix D") },
+    { label: "About the Author", free: false, text: findSection(map, (h) => h === "about the author", "Node Book About the Author") },
+    { label: "About Crypto Yuntie", free: false, text: findSection(map, (h) => h === "about crypto yuntie", "Node Book About Crypto Yuntie") },
+  ];
   // The author's Disclaimer is front matter in the manuscript (its own
-  // section before Chapter 1). It rides at the very top of free
-  // Chapter One's served text so EVERY reader — free, anonymous, or
-  // owner — sees it before the chapter begins.
+  // section before the Introduction). It rides at the very top of the free
+  // Introduction's served text so EVERY reader — free, anonymous, or
+  // owner — sees it before the book begins.
   const disclaimer = findSection(map, (h) => h === "disclaimer", "Node Book Disclaimer");
   if (chapters[0].text) {
     chapters[0] = { ...chapters[0], text: `${disclaimer}\n\n${chapters[0].text}` };
