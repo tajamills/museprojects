@@ -205,7 +205,7 @@ export const NODE_BOOK: Book = {
   blurb:
     "Crypto networks pay regular people to help run them. This beginner's guide — now in its third edition, revised, expanded, and technically verified — walks through the Algorand, Ethereum, and Avalanche nodes, Zcash mining, masternodes and DePIN, and the coins that pay you just for staking them, plus a new chapter on the stocks and staking ETFs that pay you in crypto — with the rent-money math, the safety rules, and the scam warnings to run before you spend a dime. A Crypto Yuntie book.",
   chaptersLabel: "17 Chapters",
-  wordsLabel: "28.1k Words",
+  wordsLabel: "29.9k Words",
   priceLabel: "$8.88",
   priceCents: 888,
   freeLabel: "Start with the free Introduction & Chapter One",
@@ -258,7 +258,7 @@ export const NODE_BOOK_2: Book = {
   tagline: "A Beginner's Guide to Crypto Nodes and Passive Income",
   blurb: NODE_BOOK.blurb,
   chaptersLabel: "17 Chapters",
-  wordsLabel: "28.1k Words",
+  wordsLabel: "29.9k Words",
   priceLabel: "$8.88",
   priceCents: 888,
   freeLabel: "Start with the free Introduction & Chapter One",
