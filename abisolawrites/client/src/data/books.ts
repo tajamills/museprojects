@@ -200,7 +200,7 @@ export const NODE_BOOK: Book = {
   bookPath: "/book/run-the-node",
   readerPath: "/reader/nodebook",
   genre: "Crypto · Passive Income",
-  title: "Run the Node, Earn the Reward",
+  title: "COINS THAT PAY RENT MONEY!",
   tagline: "A Beginner's Guide to Crypto Nodes and Passive Income",
   blurb:
     "Crypto networks pay regular people to help run them. This beginner's guide walks through the Algorand, Ethereum, and Avalanche nodes, Zcash mining, and the coins that pay you just for staking them — with the safety rules and the honest math to run before you spend a dime. A Crypto Yuntie book.",

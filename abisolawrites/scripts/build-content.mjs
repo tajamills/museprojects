@@ -27,7 +27,7 @@
 //                  Step 7, "The Prompt", added later the same day at Layla's
 //                  direction: the literal copy-paste prompt the guide teaches.)
 //   Node Book      ~/workspace/abisola-books/node-book/manuscript.md
-//                  ("Run the Node, Earn the Reward — A Beginner's Guide to
+//                  ("COINS THAT PAY RENT MONEY! — A Beginner's Guide to
 //                  Crypto Nodes and Passive Income", a Crypto Yuntie book by
 //                  ABISOLA, added Dec 10, 2026: all 8 chapters, Chapter One
 //                  free, the rest paid — the Trust one-free-chapter model.)
