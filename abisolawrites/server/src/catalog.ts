@@ -27,6 +27,7 @@ export const BOOK_ITEM_IDS: ReadonlySet<string> = new Set([
   "trust",
   "quietlyready",
   "fbguide",
+  "nodebook",
 ]);
 
 // 1-to-1 booking checkout is DISABLED (audit finding, Oct 27, 2026): the
@@ -67,6 +68,13 @@ export const CATALOG: Record<string, CatalogItem> = {
     description: "All 9 chapters, yours to keep, forever.",
     amountCents: 99,
     returnPath: "/reader/fbguide",
+  },
+  nodebook: {
+    id: "nodebook",
+    name: "Run the Node, Earn the Reward (full unlock)",
+    description: "All 8 chapters, yours to keep, forever.",
+    amountCents: 888,
+    returnPath: "/reader/nodebook",
   },
   "service-strategy": {
     id: "service-strategy",

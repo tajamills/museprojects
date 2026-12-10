@@ -170,12 +170,13 @@ export function HomePage() {
       <section className="hero">
         <p className="hero-badge">The Abisola Writes Library</p>
         <h1 className="hero-title">The doors remember you.</h1>
-        <p className="hero-sub">Five books. One threshold.</p>
+        <p className="hero-sub">Six books. One threshold.</p>
         <p className="hero-copy">
           A spiritual mystery, a personal blueprint for lasting wealth, a calm,
           staged guide to household preparedness, a practical guide to
-          putting Muse to work on your Facebook page — and the story of the
-          corporate fight over XRP. Read the opening of the other four for
+          putting Muse to work on your Facebook page, a beginner's guide to
+          earning from crypto nodes and staking — and the story of the
+          corporate fight over XRP. Read the opening of the other five for
           free — unlock the rest whenever you're ready. Yours to keep, forever.
           The XRP book is available on Amazon.
         </p>

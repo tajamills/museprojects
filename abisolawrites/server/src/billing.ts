@@ -42,7 +42,7 @@ import { normalizeEmail } from "./auth.js";
 import type { Store, User } from "./store.js";
 
 /** Build marker surfaced on /healthz so a deploy is provable from outside. */
-export const BUILD_TAG = "2026-11-15-fbguide-prompt-chapter";
+export const BUILD_TAG = "2026-12-10-nodebook";
 
 /** The subset of a Stripe Checkout Session this module reads. */
 export interface CheckoutSessionLike {

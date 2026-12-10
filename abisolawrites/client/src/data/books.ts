@@ -25,7 +25,7 @@ export interface Chapter {
 }
 
 export interface Book {
-  id: "doors1" | "trust" | "quietlyready" | "fbguide";
+  id: "doors1" | "trust" | "quietlyready" | "fbguide" | "nodebook";
   bookPath: string;
   readerPath: string;
   genre: string;
@@ -195,7 +195,33 @@ export const FB_GUIDE: Book = {
   ],
 };
 
-export const BOOKS: Book[] = [DOORS, TRUST, QUIETLY_READY, FB_GUIDE];
+export const NODE_BOOK: Book = {
+  id: "nodebook",
+  bookPath: "/book/run-the-node",
+  readerPath: "/reader/nodebook",
+  genre: "Crypto · Passive Income",
+  title: "Run the Node, Earn the Reward",
+  tagline: "A Beginner's Guide to Crypto Nodes and Passive Income",
+  blurb:
+    "Crypto networks pay regular people to help run them. This beginner's guide walks through the Algorand, Ethereum, and Avalanche nodes, Zcash mining, and the coins that pay you just for staking them — with the safety rules and the honest math to run before you spend a dime. A Crypto Yuntie book.",
+  chaptersLabel: "8 Chapters",
+  wordsLabel: "6.1k Words",
+  priceLabel: "$8.88",
+  priceCents: 888,
+  freeLabel: "Start with free Chapter One",
+  chapters: [
+    ch("Chapter One", true, "What a Node Is — and Why Networks Pay Regular People to Run Them"),
+    ch("Chapter Two", false, "The Algorand Participation Node — The Beginner's Node"),
+    ch("Chapter Three", false, "Ethereum — The 32 ETH Validator, and the Easier Doors In"),
+    ch("Chapter Four", false, "The Avalanche Validator — 2,000 AVAX and a Real Commitment"),
+    ch("Chapter Five", false, "Zcash — No Staking Here. The Passive Route Is Mining."),
+    ch("Chapter Six", false, "Coins That Pay You for Holding Them — Staking, Plain and Simple"),
+    ch("Chapter Seven", false, "Home Machine or Rented Server? — And the Safety Rule That Protects Everything"),
+    ch("Chapter Eight", false, "Risks and Honest Math — Read This Before You Spend a Dime"),
+  ],
+};
+
+export const BOOKS: Book[] = [DOORS, TRUST, QUIETLY_READY, FB_GUIDE, NODE_BOOK];
 
 /**
  * A book sold ONLY through an external store (Amazon). It is listed in
@@ -240,7 +266,7 @@ export const THEY_TRIED_TO_KILL_XRP: ExternalBook = {
   amazonUrl: "https://www.amazon.com/dp/B0G5YGWH9V",
 };
 
-/** The full catalog listing: the four on-site books plus external ones. */
+/** The full catalog listing: the five on-site books plus external ones. */
 export const CATALOG_BOOKS: CatalogBook[] = [...BOOKS, THEY_TRIED_TO_KILL_XRP];
 
 export function bookByReaderId(id: string): Book {

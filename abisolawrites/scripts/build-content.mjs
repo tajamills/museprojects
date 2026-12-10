@@ -26,6 +26,11 @@
 //                  the closing chapter paid — the Doors two-free-units model.
 //                  Step 7, "The Prompt", added later the same day at Layla's
 //                  direction: the literal copy-paste prompt the guide teaches.)
+//   Node Book      ~/workspace/abisola-books/node-book/manuscript.md
+//                  ("Run the Node, Earn the Reward — A Beginner's Guide to
+//                  Crypto Nodes and Passive Income", a Crypto Yuntie book by
+//                  ABISOLA, added Dec 10, 2026: all 8 chapters, Chapter One
+//                  free, the rest paid — the Trust one-free-chapter model.)
 //
 // Chapter order/labels/free flags mirror client/src/data/books.ts exactly.
 // Run: node scripts/build-content.mjs  (re-run whenever a manuscript changes)
@@ -203,11 +208,47 @@ async function buildFbGuide() {
   return chapters;
 }
 
+async function buildNodeBook() {
+  const raw = await readFile(path.join(HOME, "workspace/abisola-books/node-book/manuscript.md"), "utf8");
+  // The reader is plain text: turn the Chapter 7 comparison table's rows
+  // into bullet lines BEFORE cleaning (header and separator rows are
+  // dropped), and unwrap the Chapter 7 blockquote safety rule.
+  const md = raw.split("\n").map((line) => {
+    const t = line.trim();
+    if (t.startsWith(">")) return t.replace(/^>\s?/, "");
+    if (!/^\|.*\|$/.test(t)) return line;
+    if (/^\|[\s:|-]+\|$/.test(t)) return "";
+    const cells = t.slice(1, -1).split("|").map((c) => c.trim());
+    if (!cells[0]) return ""; // header row: | | Home machine | VPS |
+    return `- ${cells.join(" — ")}`;
+  }).join("\n");
+  const map = sectionMap(md);
+  // Chapter titles mirror books.ts exactly; the source headings are
+  // "Chapter N: <title>". Split: Chapter One free, the rest paid.
+  const titles = [
+    "What a Node Is — and Why Networks Pay Regular People to Run Them",
+    "The Algorand Participation Node — The Beginner's Node",
+    "Ethereum — The 32 ETH Validator, and the Easier Doors In",
+    "The Avalanche Validator — 2,000 AVAX and a Real Commitment",
+    "Zcash — No Staking Here. The Passive Route Is Mining.",
+    "Coins That Pay You for Holding Them — Staking, Plain and Simple",
+    "Home Machine or Rented Server? — And the Safety Rule That Protects Everything",
+    "Risks and Honest Math — Read This Before You Spend a Dime",
+  ];
+  return titles.map((title, i) => ({
+    label: `Chapter ${NUM[i]}`,
+    title,
+    free: i === 0,
+    text: findSection(map, (h) => h.startsWith(`chapter ${i + 1}:`), `Node Book Chapter ${NUM[i]}`),
+  }));
+}
+
 const content = {
   doors1: { chapters: await buildDoors() },
   trust: { chapters: await buildTrust() },
   quietlyready: { chapters: await buildQuietlyReady() },
   fbguide: { chapters: await buildFbGuide() },
+  nodebook: { chapters: await buildNodeBook() },
 };
 
 for (const [id, book] of Object.entries(content)) {
