@@ -1,4 +1,4 @@
-import { BOOKS, type Book } from "../data/books";
+import { CATALOG_BOOKS, isExternalBook, type Book, type CatalogBook, type ExternalBook } from "../data/books";
 import { handleLinkClick } from "../nav";
 import { useMe } from "../auth";
 import { ReadFreeButton, UnlockButton } from "../components";
@@ -14,7 +14,51 @@ import {
   SparklesIcon,
 } from "../icons";
 
-function BookCard({ book }: { book: Book }) {
+function BookCard({ book }: { book: CatalogBook }) {
+  if (isExternalBook(book)) return <ExternalBookCard book={book} />;
+  return <OnSiteBookCard book={book} />;
+}
+
+/**
+ * Catalog card for an Amazon-only book: no price, no free-chapter or
+ * unlock buttons, no reader link — one button out to its Amazon page.
+ */
+function ExternalBookCard({ book }: { book: ExternalBook }) {
+  return (
+    <article className="book-card">
+      {book.coverSrc ? (
+        <div className="book-cover book-cover-photo" aria-hidden="true">
+          <img className="book-cover-img" src={book.coverSrc} alt="" />
+        </div>
+      ) : (
+        <div className="book-cover" aria-hidden="true">
+          <ShieldIcon className="book-cover-icon" />
+        </div>
+      )}
+      <div className="book-card-body">
+        <p className="eyebrow">{book.genre}</p>
+        <h2 className="book-title">
+          <a href={book.bookPath} onClick={(e) => handleLinkClick(e, book.bookPath)}>
+            {book.title}
+          </a>
+        </h2>
+        <p className="book-tagline">{book.tagline}</p>
+        <p className="book-blurb">{book.blurb}</p>
+        <ul className="chip-row" aria-label="Book details">
+          <li className="chip">Available on Amazon</li>
+        </ul>
+        <div className="cta-row">
+          <a className="primary-button" href={book.amazonUrl} target="_blank" rel="noreferrer">
+            Buy on Amazon
+            <ArrowRightIcon className="btn-icon" />
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function OnSiteBookCard({ book }: { book: Book }) {
   const me = useMe();
   // Same ownership rule as the book pages: unknown identity renders no
   // CTA at all; an owner gets "Continue reading" + the owned chip and
@@ -126,17 +170,19 @@ export function HomePage() {
       <section className="hero">
         <p className="hero-badge">The Abisola Writes Library</p>
         <h1 className="hero-title">The doors remember you.</h1>
-        <p className="hero-sub">Four books. One threshold.</p>
+        <p className="hero-sub">Five books. One threshold.</p>
         <p className="hero-copy">
           A spiritual mystery, a personal blueprint for lasting wealth, a calm,
-          staged guide to household preparedness, and a practical guide to
-          putting Muse to work on your Facebook page. Read the opening of each
-          for free — unlock the rest whenever you're ready. Yours to keep, forever.
+          staged guide to household preparedness, a practical guide to
+          putting Muse to work on your Facebook page — and the story of the
+          corporate fight over XRP. Read the opening of the other four for
+          free — unlock the rest whenever you're ready. Yours to keep, forever.
+          The XRP book is available on Amazon.
         </p>
       </section>
 
       <section className="book-grid" aria-label="Books">
-        {BOOKS.map((b) => (
+        {CATALOG_BOOKS.map((b) => (
           <BookCard key={b.id} book={b} />
         ))}
       </section>

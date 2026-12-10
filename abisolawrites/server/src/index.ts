@@ -58,8 +58,8 @@ const store: Store = createStore();
 interface RouteMeta { title: string; description: string; }
 const ROUTE_META: Record<string, RouteMeta> = {
   "/": {
-    title: "The Abisola Writes Library — Four books. One threshold.",
-    description: "A spiritual mystery, a personal blueprint for lasting wealth, a calm guide to household preparedness, and a practical guide to putting Muse to work on your Facebook page. Read the opening of each for free — unlock the rest whenever you're ready. Yours to keep, forever.",
+    title: "The Abisola Writes Library — Five books. One threshold.",
+    description: "A spiritual mystery, a personal blueprint for lasting wealth, a calm guide to household preparedness, a practical guide to putting Muse to work on your Facebook page — and the story of the corporate fight over XRP, available on Amazon. Read the opening of the other four for free — unlock the rest whenever you're ready. Yours to keep, forever.",
   },
   "/book/doors": {
     title: "Doors — Book One | A Spiritual Mystery — Abisola Writes",
@@ -93,6 +93,10 @@ const ROUTE_META: Record<string, RouteMeta> = {
     title: "Read How to Get Muse to Write Your Facebook Posts — Abisola Writes",
     description: "Read How to Get Muse to Write Your Facebook Posts in the Abisola Writes Library. The Introduction and Step One are free; unlock all 9 chapters for $0.99, one-time.",
   },
+  "/book/they-tried-to-kill-xrp": {
+    title: "They Tried to Kill XRP — A Crypto Yuntie Book by ABISOLA — Abisola Writes",
+    description: "The big money moved against XRP and tried to end it. A Crypto Yuntie book by ABISOLA about the corporate fight over XRP — and why it is still here. Available on Amazon.",
+  },
   "/services": {
     title: "Services — Choose your kind of magic. — Abisola Writes",
     description: "1:1, private, recorded sessions with Abisola: Strategy Session ($18.18), Manuscript Review ($55.55), and limited Ghostwriting ($144.44).",
@@ -119,7 +123,7 @@ const ROUTE_META: Record<string, RouteMeta> = {
   },
 };
 const DEFAULT_META: RouteMeta = ROUTE_META["/"];
-const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/services", "/resume", "/music", "/booking"];
+const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/book/they-tried-to-kill-xrp", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/services", "/resume", "/music", "/booking"];
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

@@ -197,6 +197,52 @@ export const FB_GUIDE: Book = {
 
 export const BOOKS: Book[] = [DOORS, TRUST, QUIETLY_READY, FB_GUIDE];
 
+/**
+ * A book sold ONLY through an external store (Amazon). It is listed in
+ * the catalog so visitors can find it, but it has NO on-site reader, NO
+ * chapters, NO price, and NO on-site checkout — its page and card carry
+ * a single "Buy on Amazon" button pointing at `amazonUrl`. A book with
+ * an `amazonUrl` is always an ExternalBook, never a `Book`, so the
+ * reader/checkout code paths can never pick it up.
+ */
+export interface ExternalBook {
+  id: "xrpkill";
+  bookPath: string;
+  genre: string;
+  title: string;
+  tagline: string;
+  blurb: string;
+  /** Cover byline — just ABISOLA, per the standing cover rule. */
+  author: string;
+  brand: string;
+  amazonUrl: string;
+  /** Optional cover image (public path). Without one, the icon tile. */
+  coverSrc?: string;
+}
+
+/** Anything the catalog can list: an on-site `Book` or an external one. */
+export type CatalogBook = Book | ExternalBook;
+
+export function isExternalBook(book: CatalogBook): book is ExternalBook {
+  return "amazonUrl" in book;
+}
+
+export const THEY_TRIED_TO_KILL_XRP: ExternalBook = {
+  id: "xrpkill",
+  bookPath: "/book/they-tried-to-kill-xrp",
+  genre: "Crypto · XRP",
+  title: "They Tried to Kill XRP",
+  tagline: "the corporate fight over XRP",
+  blurb:
+    "The big money moved against XRP and tried to end it. This is the story of that fight — who came for it, how hard they pushed, and why it is still here. A Crypto Yuntie book.",
+  author: "ABISOLA",
+  brand: "Crypto Yuntie",
+  amazonUrl: "https://www.amazon.com/dp/B0G5YGWH9V",
+};
+
+/** The full catalog listing: the four on-site books plus external ones. */
+export const CATALOG_BOOKS: CatalogBook[] = [...BOOKS, THEY_TRIED_TO_KILL_XRP];
+
 export function bookByReaderId(id: string): Book {
   return BOOKS.find((b) => b.id === id) ?? DOORS;
 }

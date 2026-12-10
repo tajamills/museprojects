@@ -1,10 +1,50 @@
-import type { Book } from "../data/books";
+import { isExternalBook, type Book, type CatalogBook, type ExternalBook } from "../data/books";
 import { handleLinkClick } from "../nav";
 import { useMe } from "../auth";
 import { CheckoutBanner, ReadFreeButton, UnlockButton } from "../components";
 import { ArrowRightIcon, BookOpenIcon, CheckIcon, LockIcon, ScrollIcon } from "../icons";
 
-export function BookPage({ book, search }: { book: Book; search: string }) {
+export function BookPage({ book, search }: { book: CatalogBook; search: string }) {
+  if (isExternalBook(book)) return <ExternalBookPage book={book} />;
+  return <OnSiteBookPage book={book} search={search} />;
+}
+
+/**
+ * Page for an Amazon-only book: no price, no chapters, no free-opening
+ * or unlock buttons, no reader link — one button out to Amazon.
+ */
+function ExternalBookPage({ book }: { book: ExternalBook }) {
+  return (
+    <main className="page">
+      <section className="book-hero card">
+        {book.coverSrc ? (
+          <img className="book-hero-cover" src={book.coverSrc} alt={`Cover of ${book.title}`} />
+        ) : null}
+        <p className="eyebrow">{book.genre}</p>
+        <h1 className="page-title">{book.title}</h1>
+        <p className="book-tagline large">
+          by {book.author} · A {book.brand} book
+        </p>
+        <p className="book-tagline large">{book.tagline}</p>
+        <p className="lead">{book.blurb}</p>
+        <ul className="chip-row">
+          <li className="chip">Available on Amazon</li>
+        </ul>
+        <div className="cta-row">
+          <a className="primary-button" href={book.amazonUrl} target="_blank" rel="noreferrer">
+            Buy on Amazon
+            <ArrowRightIcon className="btn-icon" />
+          </a>
+        </div>
+        <p className="fine-print">
+          This book is sold on Amazon — the button takes you to its Amazon page.
+        </p>
+      </section>
+    </main>
+  );
+}
+
+function OnSiteBookPage({ book, search }: { book: Book; search: string }) {
   const freeLabel = book.freeLabel;
   const me = useMe();
   // While /api/me is still in flight the identity is UNKNOWN, not
