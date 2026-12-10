@@ -94,12 +94,12 @@ const ROUTE_META: Record<string, RouteMeta> = {
     description: "Read How to Get Muse to Write Your Facebook Posts in the Abisola Writes Library. The Introduction and Step One are free; unlock all 9 chapters for $0.99, one-time.",
   },
   "/book/run-the-node": {
-    title: "COINS THAT PAY RENT MONEY! — A Beginner's Guide to Crypto Nodes and Passive Income — Abisola Writes",
+    title: "AI TOOK THE JOB. CRYPTO PAYS THE RENT! — A Beginner's Guide to Crypto Nodes and Passive Income — Abisola Writes",
     description: "Crypto networks pay regular people to help run them. A Crypto Yuntie book by ABISOLA, second edition: the Algorand, Ethereum, and Avalanche nodes, Zcash mining, masternodes and DePIN, and the coins that pay you just for staking them. 16 chapters. Read the Introduction and Chapter One free; unlock for $8.88, one-time.",
   },
   "/reader/nodebook": {
-    title: "Read COINS THAT PAY RENT MONEY! — Abisola Writes",
-    description: "Read COINS THAT PAY RENT MONEY! in the Abisola Writes Library. The Introduction and Chapter One are free; unlock all 16 chapters plus the appendices for $8.88, one-time.",
+    title: "Read AI TOOK THE JOB. CRYPTO PAYS THE RENT! — Abisola Writes",
+    description: "Read AI TOOK THE JOB. CRYPTO PAYS THE RENT! in the Abisola Writes Library. The Introduction and Chapter One are free; unlock all 16 chapters plus the appendices for $8.88, one-time.",
   },
   "/book/they-tried-to-kill-xrp": {
     title: "They Tried to Kill XRP — A Crypto Yuntie Book by ABISOLA — Abisola Writes",

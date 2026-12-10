@@ -27,7 +27,7 @@
 //                  Step 7, "The Prompt", added later the same day at Layla's
 //                  direction: the literal copy-paste prompt the guide teaches.)
 //   Node Book      ~/workspace/abisola-books/node-book/manuscript.md
-//                  ("COINS THAT PAY RENT MONEY! — A Beginner's Guide to
+//                  ("AI TOOK THE JOB. CRYPTO PAYS THE RENT! — A Beginner's Guide to
 //                  Crypto Nodes and Passive Income", a Crypto Yuntie book by
 //                  ABISOLA, added Dec 10, 2026; second edition the same day:
 //                  Introduction + 16 chapters + Conclusion + Appendices A–D
