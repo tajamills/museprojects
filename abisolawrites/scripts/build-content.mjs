@@ -235,12 +235,21 @@ async function buildNodeBook() {
     "Home Machine or Rented Server? — And the Safety Rule That Protects Everything",
     "Risks and Honest Math — Read This Before You Spend a Dime",
   ];
-  return titles.map((title, i) => ({
+  const chapters = titles.map((title, i) => ({
     label: `Chapter ${NUM[i]}`,
     title,
     free: i === 0,
     text: findSection(map, (h) => h.startsWith(`chapter ${i + 1}:`), `Node Book Chapter ${NUM[i]}`),
   }));
+  // The author's Disclaimer is front matter in the manuscript (its own
+  // section before Chapter 1). It rides at the very top of free
+  // Chapter One's served text so EVERY reader — free, anonymous, or
+  // owner — sees it before the chapter begins.
+  const disclaimer = findSection(map, (h) => h === "disclaimer", "Node Book Disclaimer");
+  if (chapters[0].text) {
+    chapters[0] = { ...chapters[0], text: `${disclaimer}\n\n${chapters[0].text}` };
+  }
+  return chapters;
 }
 
 const content = {

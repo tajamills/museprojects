@@ -112,6 +112,20 @@ function OnSiteBookPage({ book, search }: { book: Book; search: string }) {
         </div>
       </section>
 
+      {book.id === "nodebook" ? (
+        <section className="card" aria-label="Disclaimer">
+          <h2 className="section-title">Disclaimer</h2>
+          <p>
+            Disclaimer: I am not a financial advisor, and this book is not
+            financial advice. What I am doing here is identifying current
+            cryptos that pay you — through nodes, staking, and mining — so
+            you can do your own research and make your own decisions.
+            Crypto is risky and prices move. Only use money you can afford
+            to lose.
+          </p>
+        </section>
+      ) : null}
+
       <section className="card" aria-label="Chapters">
         <h2 className="section-title">What's inside</h2>
         <ol className="chapter-index">
