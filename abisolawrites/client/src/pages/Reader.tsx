@@ -5,6 +5,7 @@ import { refreshMe, setMe, useMe } from "../auth";
 import { handleLinkClick } from "../nav";
 import { CheckoutBanner, UnlockButton } from "../components";
 import { WorksheetAppendix } from "./WorksheetAppendix";
+import { PayoutCalculator } from "../PayoutCalculator";
 import { ArrowLeftIcon, ArrowRightIcon, FeatherIcon, LockIcon } from "../icons";
 
 function initialChapter(book: Book, search: string): number {
@@ -138,6 +139,11 @@ export function ReaderPage({ book, search }: { book: Book; search: string }) {
           ← {book.title}
         </a>
       </p>
+
+      {/* Purchase bonus (Dec 10, 2026): the node book's payout calculator
+          lives here, for owners only — `owned` is the same entitlement
+          check that unlocks this book's paid chapters below. */}
+      {book.id === "nodebook" && owned ? <PayoutCalculator /> : null}
 
       <div className="reader-layout">
         <aside className="reader-sidebar card" aria-label="Chapters">
