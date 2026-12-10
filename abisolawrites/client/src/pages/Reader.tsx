@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Book } from "../data/books";
+import { NODE_BOOK_IDS, type Book } from "../data/books";
 import { confirmCheckoutReturn, fetchChapter, type ChapterResult } from "../api";
 import { refreshMe, setMe, useMe } from "../auth";
 import { handleLinkClick } from "../nav";
@@ -142,8 +142,10 @@ export function ReaderPage({ book, search }: { book: Book; search: string }) {
 
       {/* Purchase bonus (Dec 10, 2026): the node book's payout calculator
           lives here, for owners only — `owned` is the same entitlement
-          check that unlocks this book's paid chapters below. */}
-      {book.id === "nodebook" && owned ? <PayoutCalculator /> : null}
+          check that unlocks this book's paid chapters below. Both title
+          entries of the pair (NODE_BOOK_IDS) unlock it, matching the
+          server-side entitlement pairing. */}
+      {NODE_BOOK_IDS.has(book.id) && owned ? <PayoutCalculator /> : null}
 
       <div className="reader-layout">
         <aside className="reader-sidebar card" aria-label="Chapters">

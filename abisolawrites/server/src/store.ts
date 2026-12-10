@@ -18,6 +18,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { entitlementBookIds } from "./catalog.js";
 
 export interface User {
   id: string;
@@ -178,16 +179,25 @@ class PgStore implements Store {
        WHERE user_id = $1 OR lower(email) = lower($2) ORDER BY book_id, granted_at ASC`,
       [user.id, user.email],
     );
-    return rows.map((r) => ({
+    const out = rows.map((r) => ({
       bookId: String(r.book_id),
       source: String(r.source),
       grantedAt: new Date(r.granted_at as string).toISOString(),
     }));
+    // Title-experiment pair (see ENTITLEMENT_ALIAS in catalog.ts): owning
+    // one node-book title reports BOTH ids, so every surface — reader,
+    // book page, home cards — treats the pair as owned.
+    for (const e of [...out]) {
+      for (const id of entitlementBookIds(e.bookId)) {
+        if (!out.some((x) => x.bookId === id)) out.push({ ...e, bookId: id });
+      }
+    }
+    return out;
   }
   async hasEntitlement(user: User, bookId: string): Promise<boolean> {
     const { rows } = await this.pool.query(
-      "SELECT 1 FROM entitlements WHERE book_id = $1 AND (user_id = $2 OR lower(email) = lower($3)) LIMIT 1",
-      [bookId, user.id, user.email],
+      "SELECT 1 FROM entitlements WHERE book_id = ANY($1::text[]) AND (user_id = $2 OR lower(email) = lower($3)) LIMIT 1",
+      [entitlementBookIds(bookId), user.id, user.email],
     );
     return rows.length > 0;
   }
@@ -321,10 +331,18 @@ class FileStore implements Store {
         seen.set(e.bookId, { bookId: e.bookId, source: e.source, grantedAt: e.grantedAt });
       }
     }
+    // Title-experiment pair: owning one node-book title lists both ids.
+    for (const e of [...seen.values()]) {
+      for (const id of entitlementBookIds(e.bookId)) {
+        if (!seen.has(id)) seen.set(id, { ...e, bookId: id });
+      }
+    }
     return [...seen.values()];
   }
   async hasEntitlement(user: User, bookId: string): Promise<boolean> {
-    return this.data.entitlements.some((e) => e.bookId === bookId && this.matches(e, user.id, user.email));
+    return this.data.entitlements.some(
+      (e) => entitlementBookIds(bookId).includes(e.bookId) && this.matches(e, user.id, user.email),
+    );
   }
   async getWorksheetState(userId: string, bookId: string): Promise<Record<string, unknown> | null> {
     const row = this.data.worksheetStates.find((s) => s.userId === userId && s.bookId === bookId);

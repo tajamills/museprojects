@@ -58,8 +58,8 @@ const store: Store = createStore();
 interface RouteMeta { title: string; description: string; }
 const ROUTE_META: Record<string, RouteMeta> = {
   "/": {
-    title: "The Abisola Writes Library — Six books. One threshold.",
-    description: "A spiritual mystery, a personal blueprint for lasting wealth, a calm guide to household preparedness, a practical guide to putting Muse to work on your Facebook page, a beginner's guide to earning from crypto nodes and staking — and the story of the corporate fight over XRP, available on Amazon. Read the opening of the other five for free — unlock the rest whenever you're ready. Yours to keep, forever.",
+    title: "The Abisola Writes Library — Seven books. One threshold.",
+    description: "A spiritual mystery, a personal blueprint for lasting wealth, a calm guide to household preparedness, a practical guide to putting Muse to work on your Facebook page, a beginner's guide to earning from crypto nodes and staking — and the story of the corporate fight over XRP, available on Amazon. Read the opening of the other six for free — unlock the rest whenever you're ready. Yours to keep, forever.",
   },
   "/book/doors": {
     title: "Doors — Book One | A Spiritual Mystery — Abisola Writes",
@@ -101,6 +101,14 @@ const ROUTE_META: Record<string, RouteMeta> = {
     title: "Read AI TOOK THE JOB. CRYPTO PAYS THE RENT! — Abisola Writes",
     description: "Read AI TOOK THE JOB. CRYPTO PAYS THE RENT! in the Abisola Writes Library. The Introduction and Chapter One are free; unlock all 16 chapters plus the appendices for $8.88, one-time.",
   },
+  "/book/coins-that-pay-rent-money": {
+    title: "COINS THAT PAY RENT MONEY! — A Beginner's Guide to Crypto Nodes and Passive Income — Abisola Writes",
+    description: "Crypto networks pay regular people to help run them. A Crypto Yuntie book by ABISOLA, second edition: the Algorand, Ethereum, and Avalanche nodes, Zcash mining, masternodes and DePIN, and the coins that pay you just for staking them. 16 chapters. Read the Introduction and Chapter One free; unlock for $8.88, one-time.",
+  },
+  "/reader/nodebook2": {
+    title: "Read COINS THAT PAY RENT MONEY! — Abisola Writes",
+    description: "Read COINS THAT PAY RENT MONEY! in the Abisola Writes Library. The Introduction and Chapter One are free; unlock all 16 chapters plus the appendices for $8.88, one-time.",
+  },
   "/book/they-tried-to-kill-xrp": {
     title: "They Tried to Kill XRP — A Crypto Yuntie Book by ABISOLA — Abisola Writes",
     description: "The big money moved against XRP and tried to end it. A Crypto Yuntie book by ABISOLA about the corporate fight over XRP — and why it is still here. Available on Amazon.",
@@ -131,7 +139,7 @@ const ROUTE_META: Record<string, RouteMeta> = {
   },
 };
 const DEFAULT_META: RouteMeta = ROUTE_META["/"];
-const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/book/run-the-node", "/book/they-tried-to-kill-xrp", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/reader/nodebook", "/services", "/resume", "/music", "/booking"];
+const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/book/run-the-node", "/book/coins-that-pay-rent-money", "/book/they-tried-to-kill-xrp", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/reader/nodebook", "/reader/nodebook2", "/services", "/resume", "/music", "/booking"];
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -707,7 +715,7 @@ async function main() {
     }
     const parsed = adminBody.safeParse(req.body);
     if (!parsed.success || !BOOK_ITEM_IDS.has(parsed.data.bookId)) {
-      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook)." });
+      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2)." });
       return;
     }
     const email = normalizeEmail(parsed.data.email);
@@ -742,7 +750,7 @@ async function main() {
     }
     const parsed = adminBody.safeParse(req.body);
     if (!parsed.success || !BOOK_ITEM_IDS.has(parsed.data.bookId)) {
-      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook)." });
+      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2)." });
       return;
     }
     const email = normalizeEmail(parsed.data.email);

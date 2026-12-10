@@ -28,7 +28,30 @@ export const BOOK_ITEM_IDS: ReadonlySet<string> = new Set([
   "quietlyready",
   "fbguide",
   "nodebook",
+  "nodebook2",
 ]);
+
+/**
+ * Title-experiment pair (Dec 10, 2026): the node book is sold under TWO
+ * titles as separate catalog items — "nodebook" ("AI TOOK THE JOB.
+ * CRYPTO PAYS THE RENT!") and "nodebook2" ("COINS THAT PAY RENT
+ * MONEY!") — so the author can compare which title sells. The CONTENT
+ * is the same book, so ownership crosses over: an entitlement for
+ * either id counts as owning both (the store's hasEntitlement /
+ * listEntitlements expand through this map). The GRANT itself still
+ * records the exact item purchased, so per-title sales stay
+ * distinguishable in Stripe and in the entitlements table.
+ */
+export const ENTITLEMENT_ALIAS: Readonly<Record<string, string>> = {
+  nodebook: "nodebook2",
+  nodebook2: "nodebook",
+};
+
+/** Every book id an entitlement for `bookId` effectively unlocks. */
+export function entitlementBookIds(bookId: string): string[] {
+  const alias = ENTITLEMENT_ALIAS[bookId];
+  return alias ? [bookId, alias] : [bookId];
+}
 
 // 1-to-1 booking checkout is DISABLED (audit finding, Oct 27, 2026): the
 // $48.88 payment delivered nothing — no booking record, no confirmation,
@@ -75,6 +98,13 @@ export const CATALOG: Record<string, CatalogItem> = {
     description: "All 16 chapters plus the conclusion, appendices, and worksheet, yours to keep, forever.",
     amountCents: 888,
     returnPath: "/reader/nodebook",
+  },
+  nodebook2: {
+    id: "nodebook2",
+    name: "COINS THAT PAY RENT MONEY! (full unlock)",
+    description: "All 16 chapters plus the conclusion, appendices, and worksheet, yours to keep, forever.",
+    amountCents: 888,
+    returnPath: "/reader/nodebook2",
   },
   "service-strategy": {
     id: "service-strategy",

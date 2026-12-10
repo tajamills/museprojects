@@ -276,12 +276,20 @@ async function buildNodeBook() {
   return chapters;
 }
 
+// The node book's units are built once and served under BOTH title ids
+// (title experiment, Dec 10, 2026): "nodebook" ("AI TOOK THE JOB.
+// CRYPTO PAYS THE RENT!") and "nodebook2" ("COINS THAT PAY RENT
+// MONEY!") carry the identical 24 units; only the catalog entry and
+// the Stripe item differ, so per-title sales stay distinguishable.
+const nodeBookChapters = await buildNodeBook();
+
 const content = {
   doors1: { chapters: await buildDoors() },
   trust: { chapters: await buildTrust() },
   quietlyready: { chapters: await buildQuietlyReady() },
   fbguide: { chapters: await buildFbGuide() },
-  nodebook: { chapters: await buildNodeBook() },
+  nodebook: { chapters: nodeBookChapters },
+  nodebook2: { chapters: nodeBookChapters },
 };
 
 for (const [id, book] of Object.entries(content)) {

@@ -1,4 +1,4 @@
-import { isExternalBook, type Book, type CatalogBook, type ExternalBook } from "../data/books";
+import { isExternalBook, NODE_BOOK_IDS, type Book, type CatalogBook, type ExternalBook } from "../data/books";
 import { handleLinkClick } from "../nav";
 import { useMe } from "../auth";
 import { CheckoutBanner, ReadFreeButton, UnlockButton } from "../components";
@@ -112,11 +112,11 @@ function OnSiteBookPage({ book, search }: { book: Book; search: string }) {
         </div>
       </section>
 
-      {book.id === "nodebook" ? (
+      {NODE_BOOK_IDS.has(book.id) ? (
         <NodebookCalculatorCard owned={owned} meLoading={meLoading} readerPath={book.readerPath} />
       ) : null}
 
-      {book.id === "nodebook" ? (
+      {NODE_BOOK_IDS.has(book.id) ? (
         <section className="card" aria-label="Disclaimer">
           <h2 className="section-title">Disclaimer</h2>
           <p>

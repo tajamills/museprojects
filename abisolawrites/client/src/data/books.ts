@@ -25,7 +25,7 @@ export interface Chapter {
 }
 
 export interface Book {
-  id: "doors1" | "trust" | "quietlyready" | "fbguide" | "nodebook";
+  id: "doors1" | "trust" | "quietlyready" | "fbguide" | "nodebook" | "nodebook2";
   bookPath: string;
   readerPath: string;
   genre: string;
@@ -237,7 +237,37 @@ export const NODE_BOOK: Book = {
   ],
 };
 
-export const BOOKS: Book[] = [DOORS, TRUST, QUIETLY_READY, FB_GUIDE, NODE_BOOK];
+/**
+ * The SECOND title entry for the node book (Dec 10, 2026): the author
+ * sells the same book under both titles side by side to see which one
+ * earns more — "AI TOOK THE JOB. CRYPTO PAYS THE RENT!" (nodebook) and
+ * "COINS THAT PAY RENT MONEY!" (nodebook2). Same subtitle, same price,
+ * same 24 reader units (the chapters array is shared verbatim). The two
+ * ids are separate catalog/Stripe items so sales stay distinguishable,
+ * but an entitlement for either one unlocks BOTH (the server pairs
+ * them — see ENTITLEMENT_ALIAS in server/src/catalog.ts), and the
+ * payout calculator in the reader unlocks either way.
+ */
+export const NODE_BOOK_2: Book = {
+  id: "nodebook2",
+  bookPath: "/book/coins-that-pay-rent-money",
+  readerPath: "/reader/nodebook2",
+  genre: "Crypto · Passive Income",
+  title: "COINS THAT PAY RENT MONEY!",
+  tagline: "A Beginner's Guide to Crypto Nodes and Passive Income",
+  blurb: NODE_BOOK.blurb,
+  chaptersLabel: "16 Chapters",
+  wordsLabel: "16.4k Words",
+  priceLabel: "$8.88",
+  priceCents: 888,
+  freeLabel: "Start with the free Introduction & Chapter One",
+  chapters: NODE_BOOK.chapters,
+};
+
+/** Both ids of the node-book title pair (see NODE_BOOK_2 above). */
+export const NODE_BOOK_IDS: ReadonlySet<string> = new Set(["nodebook", "nodebook2"]);
+
+export const BOOKS: Book[] = [DOORS, TRUST, QUIETLY_READY, FB_GUIDE, NODE_BOOK, NODE_BOOK_2];
 
 /**
  * A book sold ONLY through an external store (Amazon). It is listed in
@@ -282,7 +312,7 @@ export const THEY_TRIED_TO_KILL_XRP: ExternalBook = {
   amazonUrl: "https://www.amazon.com/dp/B0G5YGWH9V",
 };
 
-/** The full catalog listing: the five on-site books plus external ones. */
+/** The full catalog listing: the six on-site books plus external ones. */
 export const CATALOG_BOOKS: CatalogBook[] = [...BOOKS, THEY_TRIED_TO_KILL_XRP];
 
 export function bookByReaderId(id: string): Book {
