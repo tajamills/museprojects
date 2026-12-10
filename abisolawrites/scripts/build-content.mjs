@@ -225,8 +225,8 @@ async function buildNodeBook() {
     return `- ${cells.join(" — ")}`;
   }).join("\n");
   const map = sectionMap(md);
-  // v2 (Dec 10, 2026): second edition, revised and expanded — Introduction
-  // + 16 chapters + Conclusion + Appendices A–D + About pages. Unit labels
+  // v3.3 (Dec 10, 2026): third edition — Introduction
+  // + 17 chapters + Conclusion + Appendices A–D + About pages. Unit labels
   // and titles mirror books.ts exactly; the source headings are
   // "Chapter N: <title>" / "Appendix X: <title>". Split (mirrors the Doors
   // front-matter model): the Introduction AND Chapter One are free, every
@@ -241,6 +241,7 @@ async function buildNodeBook() {
     "Avalanche — A Real Commitment",
     "Zcash and Bitcoin — Earning Through Mining",
     "Coins That Pay You for Holding Them — Staking, Plain and Simple",
+    "Staking Stocks That Pay You in Crypto — and the Ones That Only Sound Like They Do",
     "Masternodes and Decentralized Infrastructure — Getting Paid to Be the Plumbing",
     "Home Machine or Rented Server?",
     "Wallets, Keys, and Protecting Your Money",
@@ -279,7 +280,7 @@ async function buildNodeBook() {
 // The node book's units are built once and served under BOTH title ids
 // (title experiment, Dec 10, 2026): "nodebook" ("AI TOOK THE JOB.
 // CRYPTO PAYS THE RENT!") and "nodebook2" ("COINS THAT PAY RENT
-// MONEY!") carry the identical 24 units; only the catalog entry and
+// MONEY!") carry the identical 25 units; only the catalog entry and
 // the Stripe item differ, so per-title sales stay distinguishable.
 const nodeBookChapters = await buildNodeBook();
 

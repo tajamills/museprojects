@@ -203,9 +203,9 @@ export const NODE_BOOK: Book = {
   title: "AI TOOK THE JOB. CRYPTO PAYS THE RENT!",
   tagline: "A Beginner's Guide to Crypto Nodes and Passive Income",
   blurb:
-    "Crypto networks pay regular people to help run them. This beginner's guide — now in a revised and expanded second edition — walks through the Algorand, Ethereum, and Avalanche nodes, Zcash mining, masternodes and DePIN, and the coins that pay you just for staking them, with the rent-money math, the safety rules, and the scam warnings to run before you spend a dime. A Crypto Yuntie book.",
-  chaptersLabel: "16 Chapters",
-  wordsLabel: "16.4k Words",
+    "Crypto networks pay regular people to help run them. This beginner's guide — now in its third edition, revised, expanded, and technically verified — walks through the Algorand, Ethereum, and Avalanche nodes, Zcash mining, masternodes and DePIN, and the coins that pay you just for staking them, plus a new chapter on the stocks and staking ETFs that pay you in crypto — with the rent-money math, the safety rules, and the scam warnings to run before you spend a dime. A Crypto Yuntie book.",
+  chaptersLabel: "17 Chapters",
+  wordsLabel: "28.1k Words",
   priceLabel: "$8.88",
   priceCents: 888,
   freeLabel: "Start with the free Introduction & Chapter One",
@@ -220,13 +220,14 @@ export const NODE_BOOK: Book = {
     ch("Chapter Seven", false, "Avalanche — A Real Commitment"),
     ch("Chapter Eight", false, "Zcash and Bitcoin — Earning Through Mining"),
     ch("Chapter Nine", false, "Coins That Pay You for Holding Them — Staking, Plain and Simple"),
-    ch("Chapter Ten", false, "Masternodes and Decentralized Infrastructure — Getting Paid to Be the Plumbing"),
-    ch("Chapter Eleven", false, "Home Machine or Rented Server?"),
-    ch("Chapter Twelve", false, "Wallets, Keys, and Protecting Your Money"),
-    ch("Chapter Thirteen", false, "Turning Crypto Rewards Into Rent Money"),
-    ch("Chapter Fourteen", false, "Risks, Scams, and Honest Math"),
-    ch("Chapter Fifteen", false, "Taxes and Tracking Your Rewards"),
-    ch("Chapter Sixteen", false, "Your First 30 Days — An Action Plan"),
+    ch("Chapter Ten", false, "Staking Stocks That Pay You in Crypto — and the Ones That Only Sound Like They Do"),
+    ch("Chapter Eleven", false, "Masternodes and Decentralized Infrastructure — Getting Paid to Be the Plumbing"),
+    ch("Chapter Twelve", false, "Home Machine or Rented Server?"),
+    ch("Chapter Thirteen", false, "Wallets, Keys, and Protecting Your Money"),
+    ch("Chapter Fourteen", false, "Turning Crypto Rewards Into Rent Money"),
+    ch("Chapter Fifteen", false, "Risks, Scams, and Honest Math"),
+    ch("Chapter Sixteen", false, "Taxes and Tracking Your Rewards"),
+    ch("Chapter Seventeen", false, "Your First 30 Days — An Action Plan"),
     ch("Conclusion", false, "Run the Node. Earn the Reward. Keep Your Eyes Open."),
     ch("Appendix A", false, "The Rent-Money Worksheet"),
     ch("Appendix B", false, "Node Setup and Maintenance Checklist"),
@@ -242,7 +243,7 @@ export const NODE_BOOK: Book = {
  * sells the same book under both titles side by side to see which one
  * earns more — "AI TOOK THE JOB. CRYPTO PAYS THE RENT!" (nodebook) and
  * "COINS THAT PAY RENT MONEY!" (nodebook2). Same subtitle, same price,
- * same 24 reader units (the chapters array is shared verbatim). The two
+ * same 25 reader units (the chapters array is shared verbatim). The two
  * ids are separate catalog/Stripe items so sales stay distinguishable,
  * but an entitlement for either one unlocks BOTH (the server pairs
  * them — see ENTITLEMENT_ALIAS in server/src/catalog.ts), and the
@@ -256,8 +257,8 @@ export const NODE_BOOK_2: Book = {
   title: "COINS THAT PAY RENT MONEY!",
   tagline: "A Beginner's Guide to Crypto Nodes and Passive Income",
   blurb: NODE_BOOK.blurb,
-  chaptersLabel: "16 Chapters",
-  wordsLabel: "16.4k Words",
+  chaptersLabel: "17 Chapters",
+  wordsLabel: "28.1k Words",
   priceLabel: "$8.88",
   priceCents: 888,
   freeLabel: "Start with the free Introduction & Chapter One",
