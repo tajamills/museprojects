@@ -199,6 +199,7 @@ export const NODE_BOOK: Book = {
   id: "nodebook",
   bookPath: "/book/run-the-node",
   readerPath: "/reader/nodebook",
+  coverSrc: "/nodebook-cover.jpg",
   genre: "Crypto · Passive Income",
   title: "AI TOOK THE JOB. CRYPTO PAYS THE RENT!",
   tagline: "A Beginner's Guide to Crypto Nodes and Passive Income",
