@@ -1,10 +1,11 @@
 import express, { type Request } from "express";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Stripe from "stripe";
 import { z } from "zod";
-import { BOOK_CHECKOUT_ENABLED, BOOKING_ITEM_IDS, BOOK_ITEM_IDS, CATALOG } from "./catalog.js";
+import { BOOK_CHECKOUT_ENABLED, BOOKING_ITEM_IDS, BOOK_ITEM_IDS, CATALOG, PDF_ITEM_IDS } from "./catalog.js";
 import {
   BUILD_TAG,
   collectSessions,
@@ -36,6 +37,26 @@ import {
 const here = path.dirname(fileURLToPath(import.meta.url));
 // When bundled to dist/server.js: dist layout is dist/server.js + dist/client/.
 const CLIENT_DIR = process.env.CLIENT_DIR ?? path.join(here, "client");
+// Paid PDF files live BESIDE the bundle (dist/downloads/, copied by
+// scripts/build-server.mjs from server/assets/) — deliberately NOT under
+// CLIENT_DIR, which express.static serves to anyone.
+const DOWNLOADS_DIR = process.env.DOWNLOADS_DIR ?? path.join(here, "downloads");
+
+/**
+ * The paid PDF download products (Dec 15, 2026): catalog id -> the file
+ * on disk + the filename the buyer saves it as. These are the ONLY ids
+ * the download route below serves; every other book id 404s there.
+ */
+const PDF_DOWNLOADS: Record<string, { file: string; filename: string }> = {
+  zuricoloring1: {
+    file: "zuri-kids-coloring-book-1.pdf",
+    filename: "Zuri-Kids-Coloring-Book-1-Animals-Letters-Numbers.pdf",
+  },
+  zuricoloring2: {
+    file: "zuri-kids-coloring-book-2.pdf",
+    filename: "Zuri-Kids-Coloring-Book-2-Animals.pdf",
+  },
+};
 const SITE_URL = (process.env.SITE_URL ?? "https://abisolawrites.com").replace(/\/$/, "");
 const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE_SECURE = SITE_URL.startsWith("https://");
@@ -58,7 +79,7 @@ const store: Store = createStore();
 interface RouteMeta { title: string; description: string; }
 const ROUTE_META: Record<string, RouteMeta> = {
   "/": {
-    title: "The Abisola Writes Library — Seven books. One threshold.",
+    title: "The Abisola Writes Library — Nine books. One threshold.",
     description: "A spiritual mystery, a personal blueprint for lasting wealth, a calm guide to household preparedness, a practical guide to putting Muse to work on your Facebook page, a beginner's guide to earning from crypto nodes and staking — and the story of the corporate fight over XRP, available on Amazon. Read the opening of the other six for free — unlock the rest whenever you're ready. Yours to keep, forever.",
   },
   "/book/doors": {
@@ -113,6 +134,14 @@ const ROUTE_META: Record<string, RouteMeta> = {
     title: "They Tried to Kill XRP — A Crypto Yuntie Book by ABISOLA — Abisola Writes",
     description: "The big money moved against XRP and tried to end it. A Crypto Yuntie book by ABISOLA about the corporate fight over XRP — and why it is still here. Available on Amazon.",
   },
+  "/book/zuri-kids-coloring-book-1": {
+    title: "Zuri Kids Coloring Book — Book 1: Animals, Letters & Numbers — Abisola Writes",
+    description: "A printable PDF coloring book for kids: animals, letters, and numbers across 53 pages, with a QR code to the Zuri Kids YouTube channel. Download it for $1.88, one-time — yours to keep, forever.",
+  },
+  "/book/zuri-kids-coloring-book-2": {
+    title: "Zuri Kids Coloring Book — Book 2: Animals — Abisola Writes",
+    description: "A printable PDF coloring book for kids: 53 pages of animals to color, with a QR code to the Zuri Kids YouTube channel. Download it for $1.88, one-time — yours to keep, forever.",
+  },
   "/services": {
     title: "Services — Choose your kind of magic. — Abisola Writes",
     description: "1:1, private, recorded sessions with Abisola: Strategy Session ($18.18), Manuscript Review ($55.55), and limited Ghostwriting ($144.44).",
@@ -139,7 +168,7 @@ const ROUTE_META: Record<string, RouteMeta> = {
   },
 };
 const DEFAULT_META: RouteMeta = ROUTE_META["/"];
-const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/book/run-the-node", "/book/coins-that-pay-rent-money", "/book/they-tried-to-kill-xrp", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/reader/nodebook", "/reader/nodebook2", "/services", "/resume", "/music", "/booking"];
+const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/book/run-the-node", "/book/coins-that-pay-rent-money", "/book/they-tried-to-kill-xrp", "/book/zuri-kids-coloring-book-1", "/book/zuri-kids-coloring-book-2", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/reader/nodebook", "/reader/nodebook2", "/services", "/resume", "/music", "/booking"];
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -644,6 +673,49 @@ async function main() {
     res.send(buf);
   });
 
+  // --------------------------------------- PDF download (owners only)
+  // The Zuri Kids coloring books are paid PDF downloads (Dec 15, 2026).
+  // Same entitlement rule as the worksheets route above — signed-in +
+  // owns THAT book, with the same one-shot reconcile heal before
+  // refusing. Entitlement for the other coloring book (or any reader
+  // book) grants nothing here: hasEntitlement is checked against the
+  // exact :bookId in the URL, and the PDF_ITEM_IDS in catalog.ts carry
+  // no alias pairing. The PDF bytes are streamed from DOWNLOADS_DIR,
+  // which is never statically served.
+  app.get("/api/books/:bookId/download", async (req, res) => {
+    const entry = PDF_ITEM_IDS.has(req.params.bookId) ? PDF_DOWNLOADS[req.params.bookId] : undefined;
+    if (!entry) {
+      res.status(404).json({ error: "Unknown download." });
+      return;
+    }
+    const user = await currentUser(req);
+    if (!user) {
+      res.status(401).json({ error: "Sign in to download your coloring book." });
+      return;
+    }
+    if (!(await store.hasEntitlement(user, req.params.bookId))) {
+      await reconcileEntitlements(user);
+      if (!(await store.hasEntitlement(user, req.params.bookId))) {
+        res.status(403).json({ error: "This download comes with buying this coloring book." });
+        return;
+      }
+    }
+    const filePath = path.join(DOWNLOADS_DIR, entry.file);
+    let size: number;
+    try {
+      size = (await stat(filePath)).size;
+    } catch {
+      console.error(`[abisolawrites] PDF download file missing: ${filePath}`);
+      res.status(500).json({ error: "The download file is not available right now." });
+      return;
+    }
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${entry.filename}"`);
+    res.setHeader("Content-Length", String(size));
+    res.setHeader("Cache-Control", "no-store");
+    createReadStream(filePath).pipe(res);
+  });
+
   // ------------------------------------- worksheet progress (owners only)
   // The in-reader worksheets track per reader: which boxes are checked and
   // what they typed. Same entitlement rule as the paid chapters — signed-in
@@ -715,7 +787,7 @@ async function main() {
     }
     const parsed = adminBody.safeParse(req.body);
     if (!parsed.success || !BOOK_ITEM_IDS.has(parsed.data.bookId)) {
-      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2)." });
+      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2, zuricoloring1, zuricoloring2)." });
       return;
     }
     const email = normalizeEmail(parsed.data.email);
@@ -750,7 +822,7 @@ async function main() {
     }
     const parsed = adminBody.safeParse(req.body);
     if (!parsed.success || !BOOK_ITEM_IDS.has(parsed.data.bookId)) {
-      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2)." });
+      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2, zuricoloring1, zuricoloring2)." });
       return;
     }
     const email = normalizeEmail(parsed.data.email);

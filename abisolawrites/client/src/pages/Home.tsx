@@ -1,4 +1,4 @@
-import { CATALOG_BOOKS, isExternalBook, type Book, type CatalogBook, type ExternalBook } from "../data/books";
+import { CATALOG_BOOKS, isExternalBook, isPdfBook, type Book, type CatalogBook, type ExternalBook, type PdfBook } from "../data/books";
 import { handleLinkClick } from "../nav";
 import { useMe } from "../auth";
 import { ReadFreeButton, UnlockButton } from "../components";
@@ -8,6 +8,7 @@ import {
   CalendarIcon,
   CheckIcon,
   DoorIcon,
+  DownloadIcon,
   MusicIcon,
   ScrollIcon,
   ShieldIcon,
@@ -16,7 +17,75 @@ import {
 
 function BookCard({ book }: { book: CatalogBook }) {
   if (isExternalBook(book)) return <ExternalBookCard book={book} />;
+  if (isPdfBook(book)) return <PdfBookCard book={book} />;
   return <OnSiteBookCard book={book} />;
+}
+
+/**
+ * Catalog card for a PDF download product (the Zuri Kids coloring
+ * books): no free-chapter or reader links — the format chips say what
+ * it is, owners get the download button, everyone else the buy button
+ * and a link to the product page.
+ */
+function PdfBookCard({ book }: { book: PdfBook }) {
+  const me = useMe();
+  const meLoading = me === undefined;
+  const owned = me?.entitlements.includes(book.id) ?? false;
+  return (
+    <article className="book-card">
+      {book.coverSrc ? (
+        <div className="book-cover book-cover-photo" aria-hidden="true">
+          <img className="book-cover-img" src={book.coverSrc} alt="" />
+        </div>
+      ) : (
+        <div className="book-cover" aria-hidden="true">
+          <SparklesIcon className="book-cover-icon" />
+        </div>
+      )}
+      <div className="book-card-body">
+        <p className="eyebrow">{book.genre}</p>
+        <h2 className="book-title">
+          <a href={book.bookPath} onClick={(e) => handleLinkClick(e, book.bookPath)}>
+            {book.title}
+          </a>
+        </h2>
+        <p className="book-tagline">{book.tagline}</p>
+        <p className="book-blurb">{book.blurb}</p>
+        <ul className="chip-row" aria-label="Book details">
+          <li className="chip">
+            <BookOpenIcon className="chip-icon" />
+            {book.pagesLabel}
+          </li>
+          <li className="chip">
+            <DownloadIcon className="chip-icon" />
+            {book.formatLabel}
+          </li>
+          <li className="chip chip-price">
+            {book.priceLabel} <span className="chip-note">One-time</span>
+          </li>
+        </ul>
+        <div className="cta-row">
+          {meLoading ? null : owned ? (
+            <>
+              <a href={book.downloadPath} className="primary-button">
+                Download the PDF
+                <DownloadIcon className="btn-icon" />
+              </a>
+              <span className="chip free-chip">
+                <CheckIcon className="chip-icon" /> You own this book
+              </span>
+            </>
+          ) : (
+            <>
+              <ReadFreeButton href={book.bookPath} label="See the book" />
+              {/* Renders only while book checkout is enabled server-side. */}
+              <UnlockButton book={book} />
+            </>
+          )}
+        </div>
+      </div>
+    </article>
+  );
 }
 
 /**
@@ -170,14 +239,16 @@ export function HomePage() {
       <section className="hero">
         <p className="hero-badge">The Abisola Writes Library</p>
         <h1 className="hero-title">The doors remember you.</h1>
-        <p className="hero-sub">Seven books. One threshold.</p>
+        <p className="hero-sub">Nine books. One threshold.</p>
         <p className="hero-copy">
           A spiritual mystery, a personal blueprint for lasting wealth, a calm,
           staged guide to household preparedness, a practical guide to
           putting Muse to work on your Facebook page, a beginner's guide to
           earning from crypto nodes and staking — and the story of the
-          corporate fight over XRP. Read the opening of the other six for
-          free — unlock the rest whenever you're ready. Yours to keep, forever.
+          corporate fight over XRP — plus two printable Zuri Kids
+          coloring books (PDF downloads, $1.88 each). Read the opening of
+          the reader books for free — unlock the rest whenever you're
+          ready. Yours to keep, forever.
           The XRP book is available on Amazon.
         </p>
       </section>

@@ -294,8 +294,72 @@ export interface ExternalBook {
   coverSrc?: string;
 }
 
-/** Anything the catalog can list: an on-site `Book` or an external one. */
-export type CatalogBook = Book | ExternalBook;
+/**
+ * A book sold as a downloadable/printable PDF (Dec 15, 2026): the Zuri
+ * Kids coloring books. A PdfBook has NO chapters and NO reader — it is
+ * never a `Book`, so the reader/checkout-chapter code paths can never
+ * pick it up. Buying grants the same lifetime entitlement as a reader
+ * book (server catalog, $1.88), and the entitlement unlocks exactly one
+ * thing: `downloadPath`, the authenticated server route that streams
+ * the PDF to owners only. The product page states the format plainly:
+ * printable PDF download, 53 pages, QR code to the Zuri Kids YouTube
+ * channel inside.
+ */
+export interface PdfBook {
+  id: "zuricoloring1" | "zuricoloring2";
+  bookPath: string;
+  genre: string;
+  title: string;
+  tagline: string;
+  blurb: string;
+  pagesLabel: string;
+  formatLabel: string;
+  priceLabel: string;
+  priceCents: number;
+  /** Authenticated download route (owners only), e.g. /api/books/zuricoloring1/download. */
+  downloadPath: string;
+  /** Optional cover image (public path). Books without one use the icon tile. */
+  coverSrc?: string;
+}
+
+export function isPdfBook(book: CatalogBook): book is PdfBook {
+  return "downloadPath" in book;
+}
+
+export const ZURI_COLORING_1: PdfBook = {
+  id: "zuricoloring1",
+  bookPath: "/book/zuri-kids-coloring-book-1",
+  genre: "Children's Coloring Book · Zuri Kids",
+  title: "Zuri Kids Coloring Book — Book 1: Animals, Letters & Numbers",
+  tagline: "color the animals, learn the letters, count along",
+  blurb:
+    "A printable coloring book for little learners: friendly animals, letter pages, and counting pages to color — made to go with the Zuri Kids videos. Buy it once, download the PDF, and print the pages as many times as your crayons can handle.",
+  pagesLabel: "53 Pages",
+  formatLabel: "Printable PDF download",
+  priceLabel: "$1.88",
+  priceCents: 188,
+  downloadPath: "/api/books/zuricoloring1/download",
+  coverSrc: "/zuri-coloring-book-1-cover.png",
+};
+
+export const ZURI_COLORING_2: PdfBook = {
+  id: "zuricoloring2",
+  bookPath: "/book/zuri-kids-coloring-book-2",
+  genre: "Children's Coloring Book · Zuri Kids",
+  title: "Zuri Kids Coloring Book — Book 2: Animals",
+  tagline: "53 pages of animals to color",
+  blurb:
+    "Book 2 is all animals: page after page of friendly animals to color, made to go with the Zuri Kids videos. Buy it once, download the PDF, and print the pages as many times as your crayons can handle.",
+  pagesLabel: "53 Pages",
+  formatLabel: "Printable PDF download",
+  priceLabel: "$1.88",
+  priceCents: 188,
+  downloadPath: "/api/books/zuricoloring2/download",
+  coverSrc: "/zuri-coloring-book-2-cover.png",
+};
+
+/** Anything the catalog can list: an on-site `Book`, a PDF book, or an external one. */
+export type CatalogBook = Book | PdfBook | ExternalBook;
 
 export function isExternalBook(book: CatalogBook): book is ExternalBook {
   return "amazonUrl" in book;
@@ -314,8 +378,8 @@ export const THEY_TRIED_TO_KILL_XRP: ExternalBook = {
   amazonUrl: "https://www.amazon.com/dp/B0G5YGWH9V",
 };
 
-/** The full catalog listing: the six on-site books plus external ones. */
-export const CATALOG_BOOKS: CatalogBook[] = [...BOOKS, THEY_TRIED_TO_KILL_XRP];
+/** The full catalog listing: the six on-site reader books, the two PDF coloring books, plus external ones. */
+export const CATALOG_BOOKS: CatalogBook[] = [...BOOKS, ZURI_COLORING_1, ZURI_COLORING_2, THEY_TRIED_TO_KILL_XRP];
 
 export function bookByReaderId(id: string): Book {
   return BOOKS.find((b) => b.id === id) ?? DOORS;

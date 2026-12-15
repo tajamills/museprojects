@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Book } from "./data/books";
+import { isPdfBook, type Book, type PdfBook } from "./data/books";
 import { getConfig, startCheckout } from "./api";
 import { useMe } from "./auth";
 import { go, handleLinkClick } from "./nav";
@@ -22,7 +22,7 @@ export function ReadFreeButton({ href, label }: { href: string; label: string })
  * Signed-out visitors are sent to sign in first, because the purchase is
  * tied to their account before payment so the unlock lands on them.
  */
-export function UnlockButton({ book }: { book: Book }) {
+export function UnlockButton({ book }: { book: Book | PdfBook }) {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const me = useMe();
@@ -41,9 +41,14 @@ export function UnlockButton({ book }: { book: Book }) {
   // out while /api/me is in flight is how owners got sent to sign in.
   if (!enabled || me === undefined) return null;
 
+  // Where Stripe (or the sign-in detour) should land the buyer: reader
+  // books return to their reader; PDF books have no reader, so they
+  // return to the product page, where the download button waits.
+  const returnTo = isPdfBook(book) ? book.bookPath : book.readerPath;
+
   const click = async () => {
     if (!me?.user) {
-      go(`/signin?next=${encodeURIComponent(book.readerPath)}`);
+      go(`/signin?next=${encodeURIComponent(returnTo)}`);
       return;
     }
     setBusy(true);
@@ -56,7 +61,11 @@ export function UnlockButton({ book }: { book: Book }) {
 
   return (
     <button type="button" className="primary-button" disabled={busy} onClick={() => void click()}>
-      {busy ? "Opening checkout…" : `Unlock the full book — ${book.priceLabel}`}
+      {busy
+        ? "Opening checkout…"
+        : isPdfBook(book)
+          ? `Buy & download the PDF — ${book.priceLabel}`
+          : `Unlock the full book — ${book.priceLabel}`}
     </button>
   );
 }

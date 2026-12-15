@@ -491,6 +491,54 @@ async function main() {
   check("Tmara-shaped buyer owns fbguide after the return confirm",
     JSON.stringify(await booksOf(store, tmara.id, tmara.email)) === JSON.stringify(["fbguide"]));
 
+  // ---------------------------------------------------------------
+  // ZURI KIDS COLORING BOOKS (Dec 15, 2026): PDF download products at
+  // $1.88. The Nov 5 rule applies in full: a session grants a coloring
+  // book ONLY when it verifies against THAT book's own catalog item —
+  // metadata.itemId + one line item, quantity 1, $1.88 USD, and the
+  // catalog product name read back from Stripe. Any other product's
+  // session (including the OTHER coloring book at the same price)
+  // grants nothing for these books, and vice versa.
+  console.log("zuri kids coloring books (PDF downloads, $1.88):");
+  const z = await store.createUser("buyer-z@example.com", "hash");
+  const zuriName1 = "Zuri Kids Coloring Book — Book 1: Animals, Letters & Numbers (printable PDF)";
+  const zuriName2 = "Zuri Kids Coloring Book — Book 2: Animals (printable PDF)";
+  const zSession = (id: string, itemId: string): CheckoutSessionLike => ({
+    id, mode: "payment", status: "complete", payment_status: "paid",
+    client_reference_id: z.id,
+    metadata: { itemId, userId: z.id, email: z.email },
+    customer_details: { email: z.email },
+  });
+  const zFixtures: Record<string, { session: CheckoutSessionLike; lines: LineItemLike[] }> = {
+    genuineZuri1: { session: zSession("cs_zuri1_ok", "zuricoloring1"), lines: LI(188, zuriName1) },
+    genuineZuri2: { session: zSession("cs_zuri2_ok", "zuricoloring2"), lines: LI(188, zuriName2) },
+    // Same $1.88 price, but the OTHER book's product name: the name
+    // anchor must refuse it for Book 1 (no cross-grant at equal price).
+    crossNameZuri: { session: zSession("cs_zuri_cross", "zuricoloring1"), lines: LI(188, zuriName2) },
+    // Book 1 metadata at another product's amount + name.
+    wrongAmountZuri: { session: zSession("cs_zuri_amt", "zuricoloring1"), lines: LI(888, "AI TOOK THE JOB. CRYPTO PAYS THE RENT! (full unlock)") },
+    // Right name + amount but quantity 2: checkout only ever sells 1.
+    qty2Zuri: { session: zSession("cs_zuri_qty2", "zuricoloring2"), lines: LI(188, zuriName2, 2) },
+  };
+  const fetchZ = async (sid: string): Promise<LineItemLike[]> => {
+    const f = Object.values(zFixtures).find((x) => x.session.id === sid);
+    if (!f) throw new Error("unknown session (fixture)");
+    return f.lines;
+  };
+  check("genuine Book 1 purchase grants zuricoloring1",
+    (await grantVerifiedCheckoutSession({ fetchLineItems: fetchZ, store }, zFixtures.genuineZuri1.session, "webhook")) === true);
+  check("genuine Book 2 purchase grants zuricoloring2",
+    (await grantVerifiedCheckoutSession({ fetchLineItems: fetchZ, store }, zFixtures.genuineZuri2.session, "webhook")) === true);
+  check("other book's name at $1.88 grants nothing (no cross-grant)",
+    (await grantVerifiedCheckoutSession({ fetchLineItems: fetchZ, store }, zFixtures.crossNameZuri.session, "webhook")) === false);
+  check("wrong amount + foreign name grants nothing for a coloring book",
+    (await grantVerifiedCheckoutSession({ fetchLineItems: fetchZ, store }, zFixtures.wrongAmountZuri.session, "webhook")) === false);
+  check("quantity 2 grants nothing",
+    (await grantVerifiedCheckoutSession({ fetchLineItems: fetchZ, store }, zFixtures.qty2Zuri.session, "webhook")) === false);
+  check("buyer Z owns exactly the two coloring books",
+    JSON.stringify(await booksOf(store, z.id, z.email)) === JSON.stringify(["zuricoloring1", "zuricoloring2"]),
+    (await booksOf(store, z.id, z.email)).join(","));
+
   console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
   process.exit(failures === 0 ? 0 : 1);
 }

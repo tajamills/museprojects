@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DOORS, FB_GUIDE, NODE_BOOK, NODE_BOOK_2, QUIETLY_READY, THEY_TRIED_TO_KILL_XRP, TRUST } from "./data/books";
+import { DOORS, FB_GUIDE, NODE_BOOK, NODE_BOOK_2, QUIETLY_READY, THEY_TRIED_TO_KILL_XRP, TRUST, ZURI_COLORING_1, ZURI_COLORING_2 } from "./data/books";
 import { handleLinkClick, useLocation } from "./nav";
 import { DoorIcon, MoonIcon, SunIcon } from "./icons";
 import { HomePage } from "./pages/Home";
@@ -134,7 +134,7 @@ function Footer() {
           </span>
           <div>
             <p className="footer-name">The Abisola Writes Library</p>
-            <p className="footer-line">Seven books. One threshold. Yours to keep, forever.</p>
+            <p className="footer-line">Nine books. One threshold. Yours to keep, forever.</p>
           </div>
         </div>
         <nav className="footer-nav" aria-label="Footer">
@@ -182,6 +182,12 @@ export function App() {
       break;
     case "/book/coins-that-pay-rent-money":
       page = <BookPage book={NODE_BOOK_2} search={search} />;
+      break;
+    case "/book/zuri-kids-coloring-book-1":
+      page = <BookPage book={ZURI_COLORING_1} search={search} />;
+      break;
+    case "/book/zuri-kids-coloring-book-2":
+      page = <BookPage book={ZURI_COLORING_2} search={search} />;
       break;
     case "/reader/doors1":
       page = <ReaderPage book={DOORS} search={search} />;

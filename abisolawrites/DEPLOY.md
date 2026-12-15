@@ -64,6 +64,7 @@ npm start          # http://localhost:3000
   Quietly Ready: all 17 entries loaded from the guide draft. Never paste
   manuscript text into the client bundle (Layla's anti-sharing decision,
   2026-10-15) — regenerate `content-data.ts` instead.
+- **Zuri Kids coloring books (added Dec 15, 2026, LOCAL ONLY — not yet deployed):** two PDF download products, `zuricoloring1` ("Book 1: Animals, Letters & Numbers", `/book/zuri-kids-coloring-book-1`) and `zuricoloring2` ("Book 2: Animals", `/book/zuri-kids-coloring-book-2`), $1.88 each in both catalogs. No reader/chapters: buying grants the usual verified lifetime entitlement (billing anchor unchanged — catalog name + 188¢ + qty 1 for that item only; the two books do NOT alias each other), which unlocks `GET /api/books/:id/download`. Source PDFs live in `server/assets/`; `scripts/build-server.mjs` copies them to `dist/downloads/` (beside the bundle, never into `dist/client/`, so they are not publicly served) and the route streams them to signed-in owners only (401 signed-out, 403 unentitled, with the reconcile heal). Deploy = the normal Railway deploy of this project; no new env vars. The live public purchase path is UNPROVEN until a real test purchase passes on the deployed site.
 - **Book checkout** — DISABLED by one flag: `BOOK_CHECKOUT_ENABLED = false`
   in `server/src/catalog.ts`. Re-enable (after a real test purchase passes)
   by flipping it to `true`: the unlock buttons reappear (the client reads

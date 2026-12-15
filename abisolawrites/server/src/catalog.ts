@@ -29,6 +29,24 @@ export const BOOK_ITEM_IDS: ReadonlySet<string> = new Set([
   "fbguide",
   "nodebook",
   "nodebook2",
+  "zuricoloring1",
+  "zuricoloring2",
+]);
+
+/**
+ * PDF download products (Dec 15, 2026): the two Zuri Kids coloring books
+ * are NOT chapter-reader books — there is no reader and no chapter text.
+ * Buying one grants the same lifetime entitlement as any book (through
+ * the same verified Stripe anchor in billing.ts — catalog name + $1.88
+ * amount + quantity 1 for THIS item only), and the entitlement unlocks
+ * exactly one thing: the authenticated PDF download route
+ * GET /api/books/:id/download (see PDF_DOWNLOADS in server/src/index.ts).
+ * No ENTITLEMENT_ALIAS entry: Book 1 and Book 2 are separate products —
+ * owning one does NOT unlock the other.
+ */
+export const PDF_ITEM_IDS: ReadonlySet<string> = new Set([
+  "zuricoloring1",
+  "zuricoloring2",
 ]);
 
 /**
@@ -105,6 +123,20 @@ export const CATALOG: Record<string, CatalogItem> = {
     description: "All 16 chapters plus the conclusion, appendices, and worksheet, yours to keep, forever.",
     amountCents: 888,
     returnPath: "/reader/nodebook2",
+  },
+  zuricoloring1: {
+    id: "zuricoloring1",
+    name: "Zuri Kids Coloring Book — Book 1: Animals, Letters & Numbers (printable PDF)",
+    description: "Printable PDF download, 53 pages, yours to keep, forever. Includes a QR code to the Zuri Kids YouTube channel.",
+    amountCents: 188,
+    returnPath: "/book/zuri-kids-coloring-book-1",
+  },
+  zuricoloring2: {
+    id: "zuricoloring2",
+    name: "Zuri Kids Coloring Book — Book 2: Animals (printable PDF)",
+    description: "Printable PDF download, 53 pages, yours to keep, forever. Includes a QR code to the Zuri Kids YouTube channel.",
+    amountCents: 188,
+    returnPath: "/book/zuri-kids-coloring-book-2",
   },
   "service-strategy": {
     id: "service-strategy",
