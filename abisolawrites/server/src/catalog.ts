@@ -31,11 +31,14 @@ export const BOOK_ITEM_IDS: ReadonlySet<string> = new Set([
   "nodebook2",
   "zuricoloring1",
   "zuricoloring2",
+  "kitchencabinet",
 ]);
 
 /**
- * PDF download products (Dec 15, 2026): the two Zuri Kids coloring books
- * are NOT chapter-reader books — there is no reader and no chapter text.
+ * PDF download products (Dec 15, 2026; Kitchen Cabinet added Dec 24,
+ * 2026): the two Zuri Kids coloring books and The Kitchen Cabinet
+ * remedies book are NOT chapter-reader books — there is no reader and
+ * no chapter text.
  * Buying one grants the same lifetime entitlement as any book (through
  * the same verified Stripe anchor in billing.ts — catalog name + $1.88
  * amount + quantity 1 for THIS item only), and the entitlement unlocks
@@ -47,6 +50,7 @@ export const BOOK_ITEM_IDS: ReadonlySet<string> = new Set([
 export const PDF_ITEM_IDS: ReadonlySet<string> = new Set([
   "zuricoloring1",
   "zuricoloring2",
+  "kitchencabinet",
 ]);
 
 /**
@@ -137,6 +141,13 @@ export const CATALOG: Record<string, CatalogItem> = {
     description: "Printable PDF download, 53 pages, yours to keep, forever. Includes a QR code to the Zuri Kids YouTube channel.",
     amountCents: 188,
     returnPath: "/book/zuri-kids-coloring-book-2",
+  },
+  kitchencabinet: {
+    id: "kitchencabinet",
+    name: "The Kitchen Cabinet: Home Remedies Your Grandmother Knew (printable PDF)",
+    description: "Printable PDF download, 14 pages, 28 remedies in equation format, yours to keep, forever.",
+    amountCents: 188,
+    returnPath: "/book/the-kitchen-cabinet",
   },
   "service-strategy": {
     id: "service-strategy",

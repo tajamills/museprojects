@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DOORS, FB_GUIDE, NODE_BOOK, NODE_BOOK_2, QUIETLY_READY, THEY_TRIED_TO_KILL_XRP, TRUST, ZURI_COLORING_1, ZURI_COLORING_2 } from "./data/books";
+import { DOORS, FB_GUIDE, KITCHEN_CABINET, NODE_BOOK, NODE_BOOK_2, QUIETLY_READY, THEY_TRIED_TO_KILL_XRP, TRUST, ZURI_COLORING_1, ZURI_COLORING_2 } from "./data/books";
 import { handleLinkClick, useLocation } from "./nav";
 import { DoorIcon, MoonIcon, SunIcon } from "./icons";
 import { HomePage } from "./pages/Home";
@@ -188,6 +188,9 @@ export function App() {
       break;
     case "/book/zuri-kids-coloring-book-2":
       page = <BookPage book={ZURI_COLORING_2} search={search} />;
+      break;
+    case "/book/the-kitchen-cabinet":
+      page = <BookPage book={KITCHEN_CABINET} search={search} />;
       break;
     case "/reader/doors1":
       page = <ReaderPage book={DOORS} search={search} />;

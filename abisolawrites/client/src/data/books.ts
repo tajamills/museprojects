@@ -306,7 +306,7 @@ export interface ExternalBook {
  * channel inside.
  */
 export interface PdfBook {
-  id: "zuricoloring1" | "zuricoloring2";
+  id: "zuricoloring1" | "zuricoloring2" | "kitchencabinet";
   bookPath: string;
   genre: string;
   title: string;
@@ -358,6 +358,22 @@ export const ZURI_COLORING_2: PdfBook = {
   coverSrc: "/zuri-coloring-book-2-cover.png",
 };
 
+export const KITCHEN_CABINET: PdfBook = {
+  id: "kitchencabinet",
+  bookPath: "/book/the-kitchen-cabinet",
+  genre: "Home Remedies · ABISOLA",
+  title: "The Kitchen Cabinet: Home Remedies Your Grandmother Knew",
+  tagline: "the old equations, written down before they get lost",
+  blurb:
+    "Before there was a pharmacy on every corner, there was the kitchen cabinet. Ginger + honey + lemon = cough syrup. Peppermint tea + steam = Vicks. Chamomile + warm milk = sleep aid. This little book gathers 28 of those old equations — simple things you already own, paired the way grandmother paired them, for colds, sleep, stomach trouble, skin, hair, and everyday aches. Nothing fancy. Nothing expensive. Just the old knowledge, written down before it gets lost. Traditional home remedies shared for general information and household comfort only — not medical advice.",
+  pagesLabel: "14 Pages",
+  formatLabel: "Printable PDF download",
+  priceLabel: "$1.88",
+  priceCents: 188,
+  downloadPath: "/api/books/kitchencabinet/download",
+  coverSrc: "/kitchen-cabinet-cover.png",
+};
+
 /** Anything the catalog can list: an on-site `Book`, a PDF book, or an external one. */
 export type CatalogBook = Book | PdfBook | ExternalBook;
 
@@ -379,7 +395,7 @@ export const THEY_TRIED_TO_KILL_XRP: ExternalBook = {
 };
 
 /** The full catalog listing: the six on-site reader books, the two PDF coloring books, plus external ones. */
-export const CATALOG_BOOKS: CatalogBook[] = [...BOOKS, ZURI_COLORING_1, ZURI_COLORING_2, THEY_TRIED_TO_KILL_XRP];
+export const CATALOG_BOOKS: CatalogBook[] = [...BOOKS, ZURI_COLORING_1, ZURI_COLORING_2, KITCHEN_CABINET, THEY_TRIED_TO_KILL_XRP];
 
 export function bookByReaderId(id: string): Book {
   return BOOKS.find((b) => b.id === id) ?? DOORS;

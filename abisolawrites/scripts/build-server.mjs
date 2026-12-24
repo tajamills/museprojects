@@ -31,7 +31,7 @@ await build({
 // deploy exactly like the bundle itself.
 const downloadsDir = path.join(dist, "downloads");
 await mkdir(downloadsDir, { recursive: true });
-for (const name of ["zuri-kids-coloring-book-1.pdf", "zuri-kids-coloring-book-2.pdf"]) {
+for (const name of ["zuri-kids-coloring-book-1.pdf", "zuri-kids-coloring-book-2.pdf", "kitchen-cabinet-remedies.pdf"]) {
   await cp(path.join(root, "server", "assets", name), path.join(downloadsDir, name));
 }
 

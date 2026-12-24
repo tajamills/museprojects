@@ -56,6 +56,10 @@ const PDF_DOWNLOADS: Record<string, { file: string; filename: string }> = {
     file: "zuri-kids-coloring-book-2.pdf",
     filename: "Zuri-Kids-Coloring-Book-2-Animals.pdf",
   },
+  kitchencabinet: {
+    file: "kitchen-cabinet-remedies.pdf",
+    filename: "The-Kitchen-Cabinet-Home-Remedies-Your-Grandmother-Knew.pdf",
+  },
 };
 const SITE_URL = (process.env.SITE_URL ?? "https://abisolawrites.com").replace(/\/$/, "");
 const PORT = Number(process.env.PORT ?? 3000);
@@ -142,6 +146,10 @@ const ROUTE_META: Record<string, RouteMeta> = {
     title: "Zuri Kids Coloring Book — Book 2: Animals — Abisola Writes",
     description: "A printable PDF coloring book for kids: 53 pages of animals to color, with a QR code to the Zuri Kids YouTube channel. Download it for $1.88, one-time — yours to keep, forever.",
   },
+  "/book/the-kitchen-cabinet": {
+    title: "The Kitchen Cabinet: Home Remedies Your Grandmother Knew — Abisola Writes",
+    description: "28 old home-remedy equations in a printable PDF: simple things you already own, paired the way grandmother paired them, for colds, sleep, stomach trouble, skin, hair, and everyday aches. Download it for $1.88, one-time — yours to keep, forever.",
+  },
   "/services": {
     title: "Services — Choose your kind of magic. — Abisola Writes",
     description: "1:1, private, recorded sessions with Abisola: Strategy Session ($18.18), Manuscript Review ($55.55), and limited Ghostwriting ($144.44).",
@@ -168,7 +176,7 @@ const ROUTE_META: Record<string, RouteMeta> = {
   },
 };
 const DEFAULT_META: RouteMeta = ROUTE_META["/"];
-const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/book/run-the-node", "/book/coins-that-pay-rent-money", "/book/they-tried-to-kill-xrp", "/book/zuri-kids-coloring-book-1", "/book/zuri-kids-coloring-book-2", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/reader/nodebook", "/reader/nodebook2", "/services", "/resume", "/music", "/booking"];
+const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/book/run-the-node", "/book/coins-that-pay-rent-money", "/book/they-tried-to-kill-xrp", "/book/zuri-kids-coloring-book-1", "/book/zuri-kids-coloring-book-2", "/book/the-kitchen-cabinet", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/reader/nodebook", "/reader/nodebook2", "/services", "/resume", "/music", "/booking"];
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -690,13 +698,13 @@ async function main() {
     }
     const user = await currentUser(req);
     if (!user) {
-      res.status(401).json({ error: "Sign in to download your coloring book." });
+      res.status(401).json({ error: "Sign in to download your book." });
       return;
     }
     if (!(await store.hasEntitlement(user, req.params.bookId))) {
       await reconcileEntitlements(user);
       if (!(await store.hasEntitlement(user, req.params.bookId))) {
-        res.status(403).json({ error: "This download comes with buying this coloring book." });
+        res.status(403).json({ error: "This download comes with buying this book." });
         return;
       }
     }
@@ -787,7 +795,7 @@ async function main() {
     }
     const parsed = adminBody.safeParse(req.body);
     if (!parsed.success || !BOOK_ITEM_IDS.has(parsed.data.bookId)) {
-      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2, zuricoloring1, zuricoloring2)." });
+      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2, zuricoloring1, zuricoloring2, kitchencabinet)." });
       return;
     }
     const email = normalizeEmail(parsed.data.email);
@@ -822,7 +830,7 @@ async function main() {
     }
     const parsed = adminBody.safeParse(req.body);
     if (!parsed.success || !BOOK_ITEM_IDS.has(parsed.data.bookId)) {
-      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2, zuricoloring1, zuricoloring2)." });
+      res.status(400).json({ error: "Enter a buyer email and a book id (doors1, trust, quietlyready, fbguide, nodebook, nodebook2, zuricoloring1, zuricoloring2, kitchencabinet)." });
       return;
     }
     const email = normalizeEmail(parsed.data.email);
