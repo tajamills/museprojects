@@ -1,0 +1,10 @@
+{
+  "name": "zuriprophecies",
+  "version": "1.0.0",
+  "private": true,
+  "description": "zuriprophecies.com — Zuri Prophecies tarot readings, Reiki, and oils. Static single-page site.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "4.21.2" }
+}
