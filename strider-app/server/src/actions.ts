@@ -389,6 +389,53 @@ async function instagramAppCredentials(_ctx: AppCtx, _userId: number): Promise<M
   return ownerMetaAppCredentials();
 }
 
+type FacebookPageGrant = { id: string; name: string; accessToken: string };
+
+/**
+ * Stores every granted Page in facebook_pages (one row per Page, its own
+ * Page access token AES-256-GCM encrypted). Existing rows keep their
+ * connected_at; names and tokens refresh. Pages that were not part of
+ * this grant are left untouched, so reconnecting ADDS newly granted
+ * Pages without dropping or duplicating the ones already connected.
+ */
+async function upsertFacebookPages(db: Db, userId: number, pages: FacebookPageGrant[]): Promise<void> {
+  const now = new Date();
+  for (const page of pages) {
+    await db
+      .insert(schema.facebookPages)
+      .values({
+        userId,
+        pageId: page.id,
+        pageName: page.name,
+        pageTokenEncrypted: encryptToken(page.accessToken),
+        connectedAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [schema.facebookPages.userId, schema.facebookPages.pageId],
+        set: { pageName: page.name, pageTokenEncrypted: encryptToken(page.accessToken), updatedAt: now },
+      });
+  }
+}
+
+/**
+ * The Pages currently connected for a user, from facebook_pages. Falls
+ * back to the legacy single-Page connection row when the table has no
+ * rows (the 0020 backfill normally makes this unreachable; it keeps a
+ * pre-migration database readable instead of empty).
+ */
+async function connectedFacebookPages(db: Db, userId: number): Promise<Array<{ pageId: string; pageName: string }>> {
+  const rows = await db
+    .select()
+    .from(schema.facebookPages)
+    .where(eq(schema.facebookPages.userId, userId))
+    .orderBy(schema.facebookPages.id);
+  if (rows.length > 0) return rows.map((row) => ({ pageId: row.pageId, pageName: row.pageName }));
+  const connRows = await db.select().from(schema.facebookConnections).where(eq(schema.facebookConnections.userId, userId)).limit(1);
+  const conn = connRows[0];
+  return conn ? [{ pageId: conn.pageId, pageName: conn.pageName }] : [];
+}
+
 /** Boolean only — never leaks values. Used for the admin status line. */
 export function isMetaAppConfigured(): boolean {
   return ownerMetaAppCredentials().ok;
@@ -609,7 +656,7 @@ export const actions: Record<string, ActionDef> = {
     request: z.object({ sessionToken: z.string().min(1) }),
     async handler(ctx, args) {
       const user = await requireUser(ctx, args.sessionToken);
-      if (!user) return { authenticated: false, user: null, affiliate: null, accounts: [], posts: [] };
+      if (!user) return { authenticated: false, user: null, affiliate: null, accounts: [], facebookPages: [], posts: [] };
       // Affiliate state for the Affiliates view. Accounts created before
       // the program launched have no referral code yet — generate one
       // lazily here so every account always has a shareable link.
@@ -650,6 +697,12 @@ export const actions: Record<string, ActionDef> = {
         payoutTaxAddress: affiliateRow?.payoutTaxAddress ?? null,
       };
       const accounts = await ctx.db.select().from(schema.connectedAccounts).where(eq(schema.connectedAccounts.userId, user.id)).orderBy(schema.connectedAccounts.id);
+      const fbPageRows = await ctx.db.select().from(schema.facebookPages).where(eq(schema.facebookPages.userId, user.id)).orderBy(schema.facebookPages.id);
+      const igLinkRows = await ctx.db
+        .select({ pageName: schema.instagramConnections.pageName })
+        .from(schema.instagramConnections)
+        .where(eq(schema.instagramConnections.userId, user.id))
+        .limit(1);
       const now = new Date();
       const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
       const xUsageRows = await ctx.db.select().from(schema.xMonthlyUsage)
@@ -681,6 +734,8 @@ export const actions: Record<string, ActionDef> = {
           platform: target.platform,
           status: target.status,
           errorMessage: target.errorMessage,
+          pageId: target.pageId ?? null,
+          pageName: target.pageName ?? null,
         })),
         bumpComments: bumpRows.filter((comment) => comment.postId === post.id).map((comment) => ({
           id: comment.id,
@@ -697,6 +752,7 @@ export const actions: Record<string, ActionDef> = {
             scheduledAt: job.scheduledAt.toISOString(),
             publishedAt: job.publishedAt?.toISOString() ?? null,
             errorMessage: job.errorMessage ?? null,
+            pageName: targets.find((target) => target.id === job.targetId)?.pageName ?? null,
           })),
         })),
       })));
@@ -714,7 +770,11 @@ export const actions: Record<string, ActionDef> = {
           authMode: account.authMode,
           connectedAt: account.connectedAt.toISOString(),
           retryAfter: account.retryAfter?.toISOString() ?? null,
+          // Instagram runs through a linked Facebook Page; surface its
+          // name so the UI can label the link plainly.
+          linkedPageName: account.platform === "instagram" ? (igLinkRows[0]?.pageName ?? null) : null,
         })),
+        facebookPages: fbPageRows.map((row) => ({ pageId: row.pageId, name: row.pageName })),
         posts: hydrated,
       };
     },
@@ -1085,31 +1145,38 @@ export const actions: Record<string, ActionDef> = {
     },
   },
 
-  /** Pages on the connected Facebook account (for the Page picker). */
+  /**
+   * Pages for the Accounts page: every Page on the Facebook account
+   * (live from Meta) plus the subset that is actually CONNECTED
+   * (facebook_pages rows). selectedPageId is the connection's primary
+   * Page, kept for backward compatibility.
+   */
   listFacebookPages: {
     request: z.object({ sessionToken: z.string().min(1) }),
-    async handler(ctx, args): Promise<{ ok: boolean; pages: Array<{ id: string; name: string }>; selectedPageId: string | null; error?: string }> {
+    async handler(ctx, args): Promise<{ ok: boolean; pages: Array<{ id: string; name: string }>; connectedPages: Array<{ id: string; name: string }>; selectedPageId: string | null; error?: string }> {
       const user = await requireUser(ctx, args.sessionToken);
-      if (!user) return { ok: false, pages: [], selectedPageId: null };
+      if (!user) return { ok: false, pages: [], connectedPages: [], selectedPageId: null };
       const rows = await ctx.db.select().from(schema.facebookConnections).where(eq(schema.facebookConnections.userId, user.id)).limit(1);
       const conn = rows[0];
-      if (!conn) return { ok: true, pages: [], selectedPageId: null };
+      if (!conn) return { ok: true, pages: [], connectedPages: [], selectedPageId: null };
+      const connected = await connectedFacebookPages(ctx.db, user.id);
+      const connectedList = connected.map((p) => ({ id: p.pageId, name: p.pageName }));
       let userToken: string;
       try {
         userToken = decryptToken(conn.userTokenEncrypted);
       } catch {
-        return { ok: false, pages: [], selectedPageId: conn.pageId, error: "Stored token could not be decrypted." };
+        return { ok: false, pages: connectedList, connectedPages: connectedList, selectedPageId: conn.pageId, error: "Stored token could not be decrypted." };
       }
       try {
         const pages = await getManagedPages(userToken);
-        return { ok: true, pages: pages.map((p) => ({ id: p.id, name: p.name })), selectedPageId: conn.pageId };
+        return { ok: true, pages: pages.map((p) => ({ id: p.id, name: p.name })), connectedPages: connectedList, selectedPageId: conn.pageId };
       } catch (err) {
-        return { ok: false, pages: [], selectedPageId: conn.pageId, error: err instanceof Error ? err.message : String(err) };
+        return { ok: false, pages: connectedList, connectedPages: connectedList, selectedPageId: conn.pageId, error: err instanceof Error ? err.message : String(err) };
       }
     },
   },
 
-  /** Switch the Page that zepostia posts as. */
+  /** Switch the primary Page on the base Facebook connection. */
   selectFacebookPage: {
     request: z.object({ sessionToken: z.string().min(1), pageId: z.string().min(1).max(100) }),
     async handler(ctx, args): Promise<z.infer<typeof accountResponse>> {
@@ -1132,12 +1199,67 @@ export const actions: Record<string, ActionDef> = {
         .update(schema.facebookConnections)
         .set({ pageId: page.id, pageName: page.name, pageTokenEncrypted: encryptToken(page.accessToken), updatedAt: now })
         .where(eq(schema.facebookConnections.id, conn.id));
+      await upsertFacebookPages(ctx.db, user.id, [page]);
       await ctx.db
         .update(schema.connectedAccounts)
         .set({ handle: page.name })
         .where(and(eq(schema.connectedAccounts.userId, user.id), eq(schema.connectedAccounts.platform, "facebook")));
       ctx.invalidateQueries();
       return { ok: true, message: `Now posting as ${page.name}.` };
+    },
+  },
+
+  /**
+   * Disconnect ONE connected Facebook Page. The base Facebook
+   * connection and the other Pages stay connected; when the removed
+   * Page was the last one, the whole Facebook connection comes down
+   * (base row + channel row), exactly like a full disconnect. If the
+   * removed Page was the connection's primary Page, the primary moves
+   * to another connected Page.
+   */
+  disconnectFacebookPage: {
+    request: z.object({ sessionToken: z.string().min(1), pageId: z.string().min(1).max(100) }),
+    async handler(ctx, args): Promise<z.infer<typeof accountResponse>> {
+      const user = await requireUser(ctx, args.sessionToken);
+      if (!user) return { ok: false, message: "Your session expired. Sign in again." };
+      const pageRows = await ctx.db
+        .select()
+        .from(schema.facebookPages)
+        .where(eq(schema.facebookPages.userId, user.id))
+        .orderBy(schema.facebookPages.id);
+      const target = pageRows.find((row) => row.pageId === args.pageId);
+      const connRows = await ctx.db.select().from(schema.facebookConnections).where(eq(schema.facebookConnections.userId, user.id)).limit(1);
+      const conn = connRows[0];
+      if (!target && conn?.pageId !== args.pageId) return { ok: false, message: "That Page is not connected." };
+      const pageName = target?.pageName ?? conn?.pageName ?? "That Page";
+      if (target) {
+        await ctx.db.delete(schema.facebookPages).where(eq(schema.facebookPages.id, target.id));
+      }
+      const remaining = pageRows.filter((row) => row.pageId !== args.pageId);
+      // Legacy safety net: a connection whose only Page lives solely on
+      // the base row counts as zero remaining Pages.
+      const remainingCount = remaining.length;
+      if (remainingCount === 0) {
+        if (conn) await ctx.db.delete(schema.facebookConnections).where(eq(schema.facebookConnections.id, conn.id));
+        await ctx.db
+          .delete(schema.connectedAccounts)
+          .where(and(eq(schema.connectedAccounts.userId, user.id), eq(schema.connectedAccounts.platform, "facebook")));
+        ctx.invalidateQueries();
+        return { ok: true, message: `${pageName} disconnected. Facebook is fully disconnected — it was the last connected Page.` };
+      }
+      if (conn && conn.pageId === args.pageId) {
+        const next = remaining[0]!;
+        await ctx.db
+          .update(schema.facebookConnections)
+          .set({ pageId: next.pageId, pageName: next.pageName, pageTokenEncrypted: next.pageTokenEncrypted, updatedAt: new Date() })
+          .where(eq(schema.facebookConnections.id, conn.id));
+        await ctx.db
+          .update(schema.connectedAccounts)
+          .set({ handle: next.pageName, tokenHint: `page:${next.pageId}` })
+          .where(and(eq(schema.connectedAccounts.userId, user.id), eq(schema.connectedAccounts.platform, "facebook")));
+      }
+      ctx.invalidateQueries();
+      return { ok: true, message: `${pageName} disconnected.` };
     },
   },
 
@@ -1149,6 +1271,13 @@ export const actions: Record<string, ActionDef> = {
       const rows = await ctx.db.select().from(schema.connectedAccounts).where(and(eq(schema.connectedAccounts.id, args.accountId), eq(schema.connectedAccounts.userId, user.id))).limit(1);
       if (!rows[0]) return { ok: false, message: "That connected account was not found." };
       await ctx.db.delete(schema.connectedAccounts).where(eq(schema.connectedAccounts.id, args.accountId));
+      if (rows[0].platform === "facebook") {
+        // A Facebook disconnect takes the whole connection down: every
+        // connected Page and the base connection row, not just the
+        // channel row (mirrors deleteAccount's cleanup).
+        await ctx.db.delete(schema.facebookPages).where(eq(schema.facebookPages.userId, user.id));
+        await ctx.db.delete(schema.facebookConnections).where(eq(schema.facebookConnections.userId, user.id));
+      }
       ctx.invalidateQueries();
       return { ok: true, message: "Account disconnected." };
     },
@@ -1160,6 +1289,10 @@ export const actions: Record<string, ActionDef> = {
       body: z.string().max(5000),
       youtubeTitle: z.string().max(100).optional(),
       accountIds: z.array(z.number().int().positive()).min(1),
+      // Facebook only: the connected Pages (facebook_pages page ids)
+      // this post goes to. Omitted by older clients — they get every
+      // connected Page, the pre-multi-Page behavior generalized.
+      facebookPageIds: z.array(z.string().min(1).max(100)).max(50).optional(),
       publishMode: z.enum(["now", "scheduled"]),
       scheduledAt: z.string().datetime().optional(),
       // Positional slots: index 0 = +1h, 1 = +6h, 2 = +12h, 3 = +23h.
@@ -1174,6 +1307,22 @@ export const actions: Record<string, ActionDef> = {
       if (accounts.length !== args.accountIds.length) return { ok: false, message: "One of the selected accounts is no longer connected. Refresh and choose again.", postId: null };
       const unhealthy = accounts.find((account) => account.status !== "connected");
       if (unhealthy) return { ok: false, message: `${PLATFORM_INFO[unhealthy.platform].label} needs attention. Reconnect that account before publishing.`, postId: null };
+      // Facebook multi-Page: resolve which connected Pages this post
+      // targets. Demo-mode Facebook has no Page rows and keeps the
+      // single simulated target; real connections fan out per Page.
+      const fbAccount = accounts.find((account) => account.platform === "facebook");
+      let fbTargetPages: Array<{ pageId: string; pageName: string }> = [];
+      if (fbAccount && fbAccount.authMode === "oauth") {
+        const connectedPages = await connectedFacebookPages(ctx.db, user.id);
+        if (args.facebookPageIds !== undefined) {
+          const wanted = new Set(args.facebookPageIds);
+          fbTargetPages = connectedPages.filter((page) => wanted.has(page.pageId));
+          if (fbTargetPages.length !== wanted.size) return { ok: false, message: "One of the selected Pages is no longer connected. Refresh and choose again.", postId: null };
+          if (connectedPages.length > 0 && fbTargetPages.length === 0) return { ok: false, message: "Pick at least one Facebook Page.", postId: null };
+        } else {
+          fbTargetPages = connectedPages;
+        }
+      }
       const platforms = accounts.map((account) => account.platform);
       if ((platforms.includes("instagram") || platforms.includes("tiktok")) && !args.media) return { ok: false, message: "Instagram and TikTok require an image or video. Add media or remove those targets.", postId: null };
       if (platforms.includes("youtube") && (!args.media?.mimeType.startsWith("video/") || !args.youtubeTitle?.trim())) return { ok: false, message: "YouTube requires a video and a title. Add both or remove YouTube.", postId: null };
@@ -1236,15 +1385,34 @@ export const actions: Record<string, ActionDef> = {
       }).returning({ id: schema.posts.id });
       const post = inserted[0];
       if (!post) return { ok: false, message: "The post could not be queued. Try again.", postId: null };
-      await ctx.db.insert(schema.postTargets).values(accounts.map((account) => ({
-        postId: post.id,
-        accountId: account.id,
-        platform: account.platform,
-        status: "pending" as const,
-        errorMessage: null,
-        remoteId: null,
-        publishedAt: null,
-      })));
+      await ctx.db.insert(schema.postTargets).values(accounts.flatMap((account) => {
+        if (account.platform === "facebook" && fbTargetPages.length > 0) {
+          // One target per selected Page, each carrying its Page so
+          // publishing and bump comments use that Page's own token.
+          return fbTargetPages.map((page) => ({
+            postId: post.id,
+            accountId: account.id,
+            platform: account.platform,
+            status: "pending" as const,
+            errorMessage: null,
+            remoteId: null,
+            publishedAt: null,
+            pageId: page.pageId,
+            pageName: page.pageName,
+          }));
+        }
+        return [{
+          postId: post.id,
+          accountId: account.id,
+          platform: account.platform,
+          status: "pending" as const,
+          errorMessage: null,
+          remoteId: null,
+          publishedAt: null,
+          pageId: null,
+          pageName: null,
+        }];
+      }));
       let publishNote: string;
       if (args.publishMode === "now") {
         const result = await publishPendingTargets(ctx, post.id);
@@ -1403,6 +1571,7 @@ export const actions: Record<string, ActionDef> = {
         await tx.delete(schema.platformConfigs).where(eq(schema.platformConfigs.userId, user.id));
         await tx.delete(schema.connectedAccounts).where(eq(schema.connectedAccounts.userId, user.id));
         await tx.delete(schema.facebookConnections).where(eq(schema.facebookConnections.userId, user.id));
+        await tx.delete(schema.facebookPages).where(eq(schema.facebookPages.userId, user.id));
         await tx.delete(schema.instagramConnections).where(eq(schema.instagramConnections.userId, user.id));
         await tx.delete(schema.tiktokConnections).where(eq(schema.tiktokConnections.userId, user.id));
         await tx.delete(schema.youtubeConnections).where(eq(schema.youtubeConnections.userId, user.id));
@@ -2306,7 +2475,22 @@ export async function handleFacebookOAuthCallback(
   if (pages.length === 0) {
     return { ok: false, error: "No Facebook Pages found. Connect a Page you manage first." };
   }
-  const page = pages[0] as { id: string; name: string; accessToken: string };
+  // Every granted Page becomes a connected Page (facebook_pages). The
+  // base connection keeps a "primary" Page for backward compatibility:
+  // the previously selected Page when it is still granted, otherwise
+  // the first granted Page — so a reconnect never silently moves an
+  // existing customer off the Page they were posting as.
+  const existingRows = await db
+    .select()
+    .from(schema.facebookConnections)
+    .where(eq(schema.facebookConnections.userId, stateRow.userId))
+    .limit(1);
+  const existing = existingRows[0];
+  const page = (pages.find((candidate) => candidate.id === existing?.pageId) ?? pages[0]) as {
+    id: string;
+    name: string;
+    accessToken: string;
+  };
   const now = new Date();
   await db
     .insert(schema.facebookConnections)
@@ -2331,6 +2515,7 @@ export async function handleFacebookOAuthCallback(
         updatedAt: now,
       },
     });
+  await upsertFacebookPages(db, stateRow.userId, pages);
   await db
     .insert(schema.connectedAccounts)
     .values({

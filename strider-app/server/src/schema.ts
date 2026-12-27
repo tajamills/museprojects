@@ -143,6 +143,27 @@ export const facebookConnections = pgTable("facebook_connections", {
 });
 
 /**
+ * One row per connected Facebook Page (migration 0020). An account can
+ * hold several Pages at once; each Page carries its own access token
+ * (AES-256-GCM encrypted, same as facebook_connections). The base
+ * facebook_connections row keeps the user token and the primary Page
+ * and remains the fallback for targets created before multi-Page.
+ */
+export const facebookPages = pgTable(
+  "facebook_pages",
+  {
+    id: integer("id").generatedAlwaysAsIdentity().primaryKey(),
+    userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    pageId: text("page_id").notNull(),
+    pageName: text("page_name").notNull(),
+    pageTokenEncrypted: text("page_token_encrypted").notNull(),
+    connectedAt: timestamp("connected_at", { mode: "date", withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date", withTimezone: true }).notNull(),
+  },
+  (table) => [uniqueIndex("facebook_pages_user_page").on(table.userId, table.pageId)],
+);
+
+/**
  * Real Instagram connection per user. Instagram publishing uses the
  * long-lived user token against the selected IG business account, which
  * must be linked to a Facebook Page the user manages (see
@@ -353,6 +374,13 @@ export const postTargets = pgTable(
     errorMessage: text("error_message"),
     remoteId: text("remote_id"),
     publishedAt: timestamp("published_at", { mode: "date", withTimezone: true }),
+    /** Facebook only: the exact Page this target publishes to (id +
+     *  name denormalized at creation so history stays accurate after
+     *  renames/disconnects). Null for other platforms and for targets
+     *  created before multi-Page support — those publish through the
+     *  base facebook_connections Page. */
+    pageId: text("page_id"),
+    pageName: text("page_name"),
   },
-  (table) => [uniqueIndex("post_targets_post_account").on(table.postId, table.accountId)],
+  (table) => [uniqueIndex("post_targets_post_account_page").on(table.postId, table.accountId, table.pageId)],
 );

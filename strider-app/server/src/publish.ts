@@ -62,7 +62,33 @@ export interface PublishSummary {
   firstError: string | null;
 }
 
-async function realFacebookPostId(ctx: AppCtx, userId: number, body: string): Promise<string> {
+/**
+ * Resolves the Page access token for one Facebook Page: the per-Page
+ * row in facebook_pages first (multi-Page model), then the base
+ * connection — but only when the base connection's Page IS the
+ * requested Page (or none was requested), so a legacy target can never
+ * silently post to the wrong Page.
+ */
+async function resolveFacebookPageToken(
+  ctx: AppCtx,
+  userId: number,
+  pageId: string | null,
+): Promise<{ pageId: string; pageToken: string }> {
+  if (pageId) {
+    const pageRows = await ctx.db
+      .select()
+      .from(schema.facebookPages)
+      .where(and(eq(schema.facebookPages.userId, userId), eq(schema.facebookPages.pageId, pageId)))
+      .limit(1);
+    const pageRow = pageRows[0];
+    if (pageRow) {
+      try {
+        return { pageId: pageRow.pageId, pageToken: decryptToken(pageRow.pageTokenEncrypted) };
+      } catch {
+        throw new Error("The stored Facebook token could not be decrypted. Reconnect the channel.");
+      }
+    }
+  }
   const rows = await ctx.db
     .select()
     .from(schema.facebookConnections)
@@ -70,13 +96,21 @@ async function realFacebookPostId(ctx: AppCtx, userId: number, body: string): Pr
     .limit(1);
   const conn = rows[0];
   if (!conn) throw new Error("Facebook is not connected with real OAuth. Reconnect the channel.");
+  if (pageId && conn.pageId !== pageId) {
+    throw new Error("That Facebook Page is no longer connected. Reconnect the channel.");
+  }
   let pageToken: string;
   try {
     pageToken = decryptToken(conn.pageTokenEncrypted);
   } catch {
     throw new Error("The stored Facebook token could not be decrypted. Reconnect the channel.");
   }
-  const { facebookPostId } = await publishPagePost({ pageId: conn.pageId, pageAccessToken: pageToken, message: body });
+  return { pageId: conn.pageId, pageToken };
+}
+
+async function realFacebookPostId(ctx: AppCtx, userId: number, body: string, pageId: string | null): Promise<string> {
+  const resolved = await resolveFacebookPageToken(ctx, userId, pageId);
+  const { facebookPostId } = await publishPagePost({ pageId: resolved.pageId, pageAccessToken: resolved.pageToken, message: body });
   return facebookPostId;
 }
 
@@ -376,7 +410,7 @@ export async function publishPendingTargets(ctx: AppCtx, postId: number): Promis
     if (isReal) {
       try {
         const remoteId = account.platform === "facebook"
-          ? await realFacebookPostId(ctx, post.userId, post.body)
+          ? await realFacebookPostId(ctx, post.userId, post.body, target.pageId)
           : account.platform === "instagram"
             ? await realInstagramMediaId(ctx, post.userId, post)
             : account.platform === "tiktok"
@@ -617,18 +651,40 @@ function customerSafeBumpFailure(platform: string, err: unknown): string {
 }
 
 async function postFacebookBumpComment(ctx: AppCtx, userId: number, facebookPostId: string, body: string, accountId: number): Promise<string> {
-  const connRows = await ctx.db
-    .select()
-    .from(schema.facebookConnections)
-    .where(eq(schema.facebookConnections.userId, userId))
-    .limit(1);
-  const conn = connRows[0];
-  if (!conn) throw new Error("Facebook is not connected with real OAuth.");
-  let pageToken: string;
-  try {
-    pageToken = decryptToken(conn.pageTokenEncrypted);
-  } catch {
-    throw new Error("The stored Facebook token could not be decrypted.");
+  // A Graph post id is "{page-id}_{post-id}", so the Page that owns
+  // this post is recoverable from the id itself; comment with THAT
+  // Page's token (multi-Page posts bump on the Page they went to).
+  // Legacy posts resolve through the base connection as before.
+  const pageIdFromPost = facebookPostId.includes("_") ? facebookPostId.slice(0, facebookPostId.indexOf("_")) : null;
+  let pageToken: string | null = null;
+  if (pageIdFromPost) {
+    const pageRows = await ctx.db
+      .select()
+      .from(schema.facebookPages)
+      .where(and(eq(schema.facebookPages.userId, userId), eq(schema.facebookPages.pageId, pageIdFromPost)))
+      .limit(1);
+    const pageRow = pageRows[0];
+    if (pageRow) {
+      try {
+        pageToken = decryptToken(pageRow.pageTokenEncrypted);
+      } catch {
+        throw new Error("The stored Facebook token could not be decrypted.");
+      }
+    }
+  }
+  if (!pageToken) {
+    const connRows = await ctx.db
+      .select()
+      .from(schema.facebookConnections)
+      .where(eq(schema.facebookConnections.userId, userId))
+      .limit(1);
+    const conn = connRows[0];
+    if (!conn) throw new Error("Facebook is not connected with real OAuth.");
+    try {
+      pageToken = decryptToken(conn.pageTokenEncrypted);
+    } catch {
+      throw new Error("The stored Facebook token could not be decrypted.");
+    }
   }
   try {
     const { commentId } = await publishPageComment({ facebookPostId, pageAccessToken: pageToken, message: body });
