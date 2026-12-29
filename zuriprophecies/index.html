@@ -203,7 +203,7 @@ footer b{color:var(--ink);font-family:"Cinzel",serif}
   <div class="wrap nav-in">
     <a class="brand" href="#top"><span class="brand-mark">☾</span><span><b>ZURI PROPHECIES</b><span>Tarot • Reiki • Oils</span></span></a>
     <nav class="nav-links" aria-label="Main">
-      <a href="#pull">Pull a Card</a><a href="#readings">Readings</a><a href="#reiki">Reiki — All 10</a><a href="#oils">Oils</a><a href="#how">How It Works</a><a href="#faq">FAQ</a>
+      <a href="#pull">Pull a Card</a><a href="#readings">Readings</a><a href="#reiki">Reiki — All 10</a><a href="#oils">Oils</a><a href="#game">Learn the Cards</a><a href="#how">How It Works</a><a href="#faq">FAQ</a>
     </nav>
     <button class="bag-btn" id="bagBtn" type="button">Your Bag <span class="bag-count" id="bagCount">0</span></button>
   </div>
@@ -474,6 +474,21 @@ footer b{color:var(--ink);font-family:"Cinzel",serif}
     </div>
   </section>
 
+  <!-- GAME -->
+  <section id="game" style="padding-top:8px">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="label">Learn the cards</div>
+        <h2>Tarot Match Game — Learn to Read the Cards</h2>
+        <p>A match game that teaches the suits, the courts, and reversed reads — with a practice 3-card pull. Play your way to reading for yourself.</p>
+      </div>
+      <div class="bundle">
+        <div><h3>🃏 Tarot Match Game</h3><p>Three levels: the suits and their signs, the courts and keys, and reversed reads — every match teaches a piece of the reading. <strong>Access code sent after payment.</strong></p></div>
+        <div style="display:flex;gap:12px;align-items:center"><span class="oil-price" style="font-size:26px">$18.88</span><button class="add-btn" data-name="Tarot Match Game — Learn to Read the Cards" data-price="18.88" type="button">Add to Bag</button></div>
+      </div>
+    </div>
+  </section>
+
   <!-- HOW -->
   <section id="how" style="padding-top:8px">
     <div class="wrap">
@@ -599,8 +614,9 @@ function renderBag(){
   bag.forEach(function(it,i){total+=it.price;html+='<div class="bag-row"><span>'+it.name+'</span><span>'+money(it.price)+' <button type="button" data-remove="'+i+'">remove</button></span></div>';});
   document.getElementById('bagItems').innerHTML=html;
   document.getElementById('bagTotal').textContent='Total: '+money(total);
+  var gameNote=bag.some(function(it){return it.name.indexOf('Tarot Match Game')===0;})?'\n\nTarot Match Game: access code sent after payment.':'';
   var lines=bag.map(function(it){return '- '+it.name+' — '+money(it.price);}).join('\n');
-  var body=encodeURIComponent('Hi Zuri Prophecies — I would like to order:\n\n'+lines+'\n\nTotal: '+money(total)+'\n\nMy question (for readings): \n\nName: \nShipping address (for oils): \nBest way to reach me: ');
+  var body=encodeURIComponent('Hi Zuri Prophecies — I would like to order:\n\n'+lines+'\n\nTotal: '+money(total)+gameNote+'\n\nMy question (for readings): \n\nName: \nShipping address (for oils): \nBest way to reach me: ');
   document.getElementById('orderBtn').href='mailto:?subject='+encodeURIComponent('Zuri Prophecies — My Order')+'&body='+body;
   bar.querySelectorAll('[data-remove]').forEach(function(b){b.addEventListener('click',function(){bag.splice(parseInt(b.getAttribute('data-remove'),10),1);renderBag();});});
 }
