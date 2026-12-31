@@ -37,12 +37,12 @@
 // exists and none is added here. Lifetime access is removed only by the
 // owner through POST /api/admin/revoke. Manual comp grants via
 // POST /api/admin/grant (source "manual") are likewise untouched.
-import { BOOK_ITEM_IDS, CATALOG, type CatalogItem } from "./catalog.js";
+import { BOOK_ITEM_IDS, CATALOG, DOODLE_SUBSCRIPTION, type CatalogItem } from "./catalog.js";
 import { normalizeEmail } from "./auth.js";
 import type { Store, User } from "./store.js";
 
 /** Build marker surfaced on /healthz so a deploy is provable from outside. */
-export const BUILD_TAG = "2026-12-24-v36-kitchen-cabinet";
+export const BUILD_TAG = "2026-12-31-v37-doodle-club";
 
 /** The subset of a Stripe Checkout Session this module reads. */
 export interface CheckoutSessionLike {
@@ -334,4 +334,185 @@ export async function confirmCheckoutReturn(
   const granted = await grantVerifiedCheckoutSession(deps, session, "return");
   if (!granted && !(await deps.store.hasEntitlement(user, item.id))) return rejected;
   return { status: "owned", bookId: item.id, granted };
+}
+
+// ---------------------------------------------------------------------------
+// Zuri Kids Doodle Club subscription anchor (added Dec 31, 2026).
+//
+// The doodle area is the site's only SUBSCRIPTION product, so it gets its
+// own anchor, kept as separate from the book anchor above as the products
+// are separate in Stripe. The shared-account rule is identical: this
+// module sees ONLY this product. A subscription counts as Doodle Club
+// membership ONLY when ALL of these hold, read from Stripe's own records:
+//
+//   1. subscription.status is "active" or "trialing"
+//   2. subscription.metadata.itemId === "doodleclub" (stamped by
+//      /api/doodle/checkout via subscription_data.metadata)
+//   3. the subscription has EXACTLY ONE item, quantity 1
+//   4. that item's price is 388 (USD cents) with a recurring interval of
+//      exactly 1 month
+//   5. the price's product — EXPANDED, so its name is readable — is named
+//      "Zuri Kids Doodle Club" (catalog.ts). An unexpanded product id
+//      verifies NOTHING here: the caller (server/src/index.ts) resolves
+//      product names from Stripe before handing subscriptions over.
+//
+// A CryptoBagTracker subscription ($8.88/mo), a Kovala subscription, or
+// any other product's subscription on the shared account fails at least
+// the metadata, amount, and name checks at once — it is invisible to the
+// doodle area. Access is a LIVE read of this anchor, never a stored
+// flag: applyDoodleSubscriptionState below reconciles the store's
+// "doodleclub" entitlement with whatever Stripe currently says, so a
+// cancelled/lapsed subscription loses access on the next sync, and a
+// resubscription restores it. Webhook, per-user access check, checkout
+// return, and the interval sweep all funnel through it.
+
+/** The subset of a Stripe Subscription Item this module reads. */
+export interface SubscriptionItemLike {
+  quantity?: number | null;
+  price?: {
+    unit_amount?: number | null;
+    currency?: string | null;
+    recurring?: { interval?: string | null; interval_count?: number | null } | null;
+    /** Must be the EXPANDED product object — a bare id string verifies nothing. */
+    product?: string | { name?: string | null } | null;
+  } | null;
+}
+
+/** The subset of a Stripe Subscription this module reads. */
+export interface SubscriptionLike {
+  id: string;
+  status?: string | null;
+  customer?: string | null;
+  metadata?: Record<string, string> | null;
+  items?: { data?: SubscriptionItemLike[] | null } | null;
+  current_period_end?: number | null;
+}
+
+const DOODLE_LIVE_STATUSES: ReadonlySet<string> = new Set(["active", "trialing"]);
+
+/**
+ * Verify, against Stripe's own records, that a subscription IS a Zuri
+ * Kids Doodle Club membership (see the anchor above). Pure and total:
+ * any deviation — foreign product, wrong amount, wrong interval, dead
+ * status, missing metadata, unexpanded product — returns false.
+ */
+export function verifyDoodleSubscription(sub: SubscriptionLike): boolean {
+  if (!DOODLE_LIVE_STATUSES.has(sub.status ?? "")) return false;
+  if (sub.metadata?.itemId !== DOODLE_SUBSCRIPTION.id) return false;
+  const items = sub.items?.data ?? [];
+  if (items.length !== 1) return false;
+  const item = items[0];
+  if ((item.quantity ?? 0) !== 1) return false;
+  const price = item.price;
+  if (!price) return false;
+  if (price.currency !== "usd") return false;
+  if (price.unit_amount !== DOODLE_SUBSCRIPTION.amountCents) return false;
+  if (!price.recurring) return false;
+  if (price.recurring.interval !== DOODLE_SUBSCRIPTION.interval) return false;
+  if ((price.recurring.interval_count ?? 1) !== 1) return false;
+  if (typeof price.product !== "object" || !price.product) return false;
+  if (price.product.name !== DOODLE_SUBSCRIPTION.name) return false;
+  return true;
+}
+
+/**
+ * Identity guard for a subscription claimed for a user: when the
+ * subscription carries a stamped userId (our checkout always stamps
+ * one), it must be THIS user. Subscriptions fetched through the user's
+ * own Stripe customer records (by account email) carry the identity in
+ * the fetch itself; this guard covers the case where a subscription
+ * stamped for someone else surfaces anyway — it must never count.
+ */
+export function doodleSubscriptionMatchesUser(sub: SubscriptionLike, userId: string): boolean {
+  const stamped = sub.metadata?.userId;
+  return !stamped || stamped === userId;
+}
+
+export interface DoodleStateDeps {
+  store: Store;
+}
+
+/**
+ * THE doodle access seam: reconcile the store's doodle entitlement with
+ * Stripe's current truth for this user. `subs` are the user's Stripe
+ * subscriptions (already fetched + product-name-normalized by the
+ * caller). If ANY verifies against the doodle anchor and matches the
+ * user, the entitlement is granted (idempotently); if NONE does, the
+ * entitlement is revoked — a cancelled or lapsed subscription loses
+ * access here, on the next sync, with no other code path able to keep
+ * it alive. Returns the resulting access state.
+ */
+export async function applyDoodleSubscriptionState(
+  deps: DoodleStateDeps,
+  user: User,
+  subs: readonly SubscriptionLike[],
+): Promise<boolean> {
+  const active = subs.some(
+    (s) => verifyDoodleSubscription(s) && doodleSubscriptionMatchesUser(s, user.id),
+  );
+  if (active) {
+    await deps.store.grantEntitlement({
+      userId: user.id,
+      email: user.email,
+      bookId: DOODLE_SUBSCRIPTION.id,
+      source: "stripe-subscription",
+    });
+  } else if (await deps.store.hasEntitlement(user, DOODLE_SUBSCRIPTION.id)) {
+    await deps.store.revokeEntitlement(user, DOODLE_SUBSCRIPTION.id);
+  }
+  return active;
+}
+
+export interface DoodleReturnDeps extends DoodleStateDeps {
+  /** Reads ONE Checkout Session back from Stripe by id. Null when Stripe is off. */
+  retrieveSession: ((sessionId: string) => Promise<CheckoutSessionLike | null>) | null;
+  /** Fetches the user's Stripe subscriptions (names normalized). */
+  fetchSubscriptions: ((user: User) => Promise<SubscriptionLike[]>) | null;
+}
+
+export type DoodleReturnOutcome =
+  | { status: "subscribed"; granted: boolean }
+  | { status: "rejected"; granted: false };
+
+/**
+ * INSTANT ACCESS on the doodle checkout return — the subscription twin
+ * of confirmCheckoutReturn above. The subscriber returns to /doodle with
+ * ?checkout=success&session_id=cs_…; the server reads THAT session back
+ * from Stripe and requires: subscription mode, status complete, the
+ * doodle itemId in metadata, and identity match with the signed-in user
+ * (sessionMatchesUser). Only then does it sync the user's subscription
+ * state from Stripe (applyDoodleSubscriptionState — the same seam the
+ * webhook, access check, and sweep use) and answer "subscribed". A
+ * forged id, an unpaid session, a BOOK session, or another buyer's
+ * session changes nothing.
+ */
+export async function confirmDoodleCheckoutReturn(
+  deps: DoodleReturnDeps,
+  sessionId: string,
+  user: User,
+): Promise<DoodleReturnOutcome> {
+  const rejected: DoodleReturnOutcome = { status: "rejected", granted: false };
+  if (!deps.retrieveSession || !deps.fetchSubscriptions) return rejected;
+  if (!SESSION_ID_SHAPE.test(sessionId)) return rejected;
+  let session: CheckoutSessionLike | null;
+  try {
+    session = await deps.retrieveSession(sessionId);
+  } catch {
+    return rejected;
+  }
+  if (!session || session.id !== sessionId) return rejected;
+  if (session.mode !== "subscription") return rejected;
+  if (session.status !== "complete") return rejected;
+  if (session.metadata?.itemId !== DOODLE_SUBSCRIPTION.id) return rejected;
+  if (!sessionMatchesUser(session, user.id, user.email)) return rejected;
+  let subs: SubscriptionLike[];
+  try {
+    subs = await deps.fetchSubscriptions(user);
+  } catch {
+    return rejected;
+  }
+  const wasEntitled = await deps.store.hasEntitlement(user, DOODLE_SUBSCRIPTION.id);
+  const active = await applyDoodleSubscriptionState(deps, user, subs);
+  if (!active) return rejected;
+  return { status: "subscribed", granted: !wasEntitled };
 }

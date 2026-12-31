@@ -250,3 +250,56 @@ export function StarIcon(props: P) {
     </svg>
   );
 }
+
+export function PaletteIcon(props: P) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3.8 C6.6 3.9 3.7 7.3 3.8 11.6 C3.9 16.2 7.2 20.1 11.9 20.2 C13.4 20.2 14.3 19.4 14.3 18.2 C14.3 17.2 13.7 16.7 13.7 15.8 C13.7 14.8 14.5 14.1 15.6 14.1 L17.3 14.1 C19.2 14 20.3 12.7 20.2 10.9 C20.1 6.9 16.4 3.7 12 3.8 Z" />
+      <circle cx="7.6" cy="10.2" r="1.15" />
+      <circle cx="10.9" cy="7.4" r="1.15" />
+      <circle cx="15.2" cy="8.6" r="1.15" />
+      <circle cx="7.9" cy="14.6" r="1.15" />
+    </svg>
+  );
+}
+
+export function PencilIcon(props: P) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4.2 19.9 L5 15.3 L15.9 4.5 C16.9 3.5 18.4 3.5 19.4 4.5 C20.4 5.5 20.4 7 19.4 8 L8.6 18.9 L4.2 19.9 Z" />
+      <path d="M14.2 6.2 L17.8 9.8" />
+      <path d="M5 15.3 L8.6 18.9" />
+    </svg>
+  );
+}
+
+export function EraserIcon(props: P) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5.4 15.2 L13.6 6.4 C14.5 5.4 16 5.3 17.1 6.2 L19.3 8.1 C20.4 9.1 20.4 10.7 19.5 11.7 L13.4 18.3 L8.6 18.4 C7.9 18.4 7.3 18.1 6.8 17.6 L5.3 16.1" />
+      <path d="M4 20.4 L20.2 20.2" />
+      <path d="M10.2 18.4 L15.8 11.9" />
+    </svg>
+  );
+}
+
+export function UndoIcon(props: P) {
+  return (
+    <svg {...base(props)}>
+      <path d="M8.6 5.4 L4.6 9.5 L8.7 13.6" />
+      <path d="M4.8 9.6 L13.4 9.5 C16.8 9.5 19.2 11.6 19.3 14.4 C19.4 17.3 17.2 19.3 14 19.4 L10.2 19.4" />
+    </svg>
+  );
+}
+
+export function TrashIcon(props: P) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4.2 6.6 L19.9 6.4" />
+      <path d="M9.4 6.5 L9.6 4.4 C9.7 3.7 10.2 3.3 10.9 3.3 L13.2 3.3 C13.9 3.3 14.4 3.7 14.5 4.4 L14.6 6.5" />
+      <path d="M6.4 6.6 L7.2 17.9 C7.3 19.3 8.2 20.1 9.6 20.1 L14.5 20.1 C15.9 20.1 16.8 19.2 16.9 17.8 L17.7 6.5" />
+      <path d="M10.2 10.2 L10.4 16.4" />
+      <path d="M13.9 10.1 L13.7 16.4" />
+    </svg>
+  );
+}

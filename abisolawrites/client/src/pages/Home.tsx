@@ -10,6 +10,7 @@ import {
   DoorIcon,
   DownloadIcon,
   MusicIcon,
+  PaletteIcon,
   ScrollIcon,
   ShieldIcon,
   SparklesIcon,
@@ -257,6 +258,44 @@ export function HomePage() {
         {CATALOG_BOOKS.map((b) => (
           <BookCard key={b.id} book={b} />
         ))}
+      </section>
+
+      <section className="book-grid" aria-label="For kids" style={{ marginTop: 22 }}>
+        <article className="book-card">
+          <div className="book-cover" aria-hidden="true">
+            <PaletteIcon className="book-cover-icon" />
+          </div>
+          <div className="book-card-body">
+            <p className="eyebrow">Zuri Kids · For Little Artists</p>
+            <h2 className="book-title">
+              <a href="/doodle" onClick={(e) => handleLinkClick(e, "/doodle")}>
+                The Doodle Club — Finger Coloring for Kids
+              </a>
+            </h2>
+            <p className="book-tagline">color with your fingers, right on the screen</p>
+            <p className="book-blurb">
+              A doodle pad made for kids: big bright colors, chunky
+              brushes, and Zuri Kids coloring pages to color on a phone
+              or tablet — plus a blank pad for free drawing. Save the
+              finished picture as a photo.
+            </p>
+            <ul className="chip-row" aria-label="Doodle Club details">
+              <li className="chip">
+                <PaletteIcon className="chip-icon" />
+                Finger coloring · phone &amp; tablet
+              </li>
+              <li className="chip chip-price">
+                $3.88 <span className="chip-note">Per month · cancel any time</span>
+              </li>
+            </ul>
+            <div className="cta-row">
+              <a href="/doodle" className="primary-button" onClick={(e) => handleLinkClick(e, "/doodle")}>
+                Visit the Doodle Club
+                <ArrowRightIcon className="btn-icon" />
+              </a>
+            </div>
+          </div>
+        </article>
       </section>
 
       <blockquote className="pull-quote">

@@ -12,10 +12,12 @@ import { ServicesPage } from "./pages/Services";
 import { ResumePage } from "./pages/Resume";
 import { MusicPage } from "./pages/Music";
 import { BookingPage } from "./pages/Booking";
+import { DoodlePage } from "./pages/Doodle";
 import { CheckoutUnavailablePage, NotFoundPage } from "./pages/Notices";
 
 const NAV = [
   { href: "/", label: "Library" },
+  { href: "/doodle", label: "Doodle Club" },
   { href: "/services", label: "Services" },
   { href: "/resume", label: "Resume" },
   { href: "/music", label: "Music" },
@@ -209,6 +211,9 @@ export function App() {
       break;
     case "/reader/nodebook2":
       page = <ReaderPage book={NODE_BOOK_2} search={search} />;
+      break;
+    case "/doodle":
+      page = <DoodlePage search={search} />;
       break;
     case "/services":
       page = <ServicesPage search={search} />;

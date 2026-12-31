@@ -5,17 +5,21 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Stripe from "stripe";
 import { z } from "zod";
-import { BOOK_CHECKOUT_ENABLED, BOOKING_ITEM_IDS, BOOK_ITEM_IDS, CATALOG, PDF_ITEM_IDS } from "./catalog.js";
+import { BOOK_CHECKOUT_ENABLED, BOOKING_ITEM_IDS, BOOK_ITEM_IDS, CATALOG, DOODLE_CHECKOUT_ENABLED, DOODLE_SUBSCRIPTION, PDF_ITEM_IDS } from "./catalog.js";
 import {
   BUILD_TAG,
+  applyDoodleSubscriptionState,
   collectSessions,
   confirmCheckoutReturn,
+  confirmDoodleCheckoutReturn,
   constructEventWithSecrets,
   grantVerifiedCheckoutSession,
   parseWebhookSecrets,
+  sessionEmailOf,
   sessionMatchesUser,
   type CheckoutSessionLike,
   type LineItemsFetcher,
+  type SubscriptionLike,
 } from "./billing.js";
 import { CONTENT } from "./content-data.js";
 import { WORKSHEETS_DOCX_BASE64 } from "./worksheets-data.js";
@@ -150,6 +154,10 @@ const ROUTE_META: Record<string, RouteMeta> = {
     title: "The Kitchen Cabinet: Home Remedies Your Grandmother Knew — Abisola Writes",
     description: "28 old home-remedy equations in a printable PDF: simple things you already own, paired the way grandmother paired them, for colds, sleep, stomach trouble, skin, hair, and everyday aches. Download it for $1.88, one-time — yours to keep, forever.",
   },
+  "/doodle": {
+    title: "Zuri Kids Doodle Club — Finger Coloring for Kids — Abisola Writes",
+    description: "A finger-coloring doodle pad for kids: big bright colors, chunky brushes, and Zuri Kids coloring pages to color right on the screen. $3.88/month, cancel any time.",
+  },
   "/services": {
     title: "Services — Choose your kind of magic. — Abisola Writes",
     description: "1:1, private, recorded sessions with Abisola: Strategy Session ($18.18), Manuscript Review ($55.55), and limited Ghostwriting ($144.44).",
@@ -176,7 +184,7 @@ const ROUTE_META: Record<string, RouteMeta> = {
   },
 };
 const DEFAULT_META: RouteMeta = ROUTE_META["/"];
-const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/book/run-the-node", "/book/coins-that-pay-rent-money", "/book/they-tried-to-kill-xrp", "/book/zuri-kids-coloring-book-1", "/book/zuri-kids-coloring-book-2", "/book/the-kitchen-cabinet", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/reader/nodebook", "/reader/nodebook2", "/services", "/resume", "/music", "/booking"];
+const SITEMAP_PATHS = ["/", "/book/doors", "/book/trust", "/book/quietly-ready", "/book/muse-facebook-guide", "/book/run-the-node", "/book/coins-that-pay-rent-money", "/book/they-tried-to-kill-xrp", "/book/zuri-kids-coloring-book-1", "/book/zuri-kids-coloring-book-2", "/book/the-kitchen-cabinet", "/doodle", "/reader/doors1", "/reader/trust", "/reader/quietlyready", "/reader/fbguide", "/reader/nodebook", "/reader/nodebook2", "/services", "/resume", "/music", "/booking"];
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -244,6 +252,163 @@ async function grantFromCheckoutSession(
     session as unknown as import("./billing.js").CheckoutSessionLike,
     via,
   );
+}
+
+// ------------------------------------------------- Zuri Kids Doodle Club
+/**
+ * The doodle area's outline coloring pages (Dec 31, 2026): line art
+ * extracted from the Zuri Kids Coloring Book 1 PDF (the owner's own
+ * product), served ONLY to active Doodle Club subscribers through
+ * GET /api/doodle/pages/:name — the files live in DOWNLOADS_DIR/doodle
+ * (copied by scripts/build-server.mjs from server/assets/doodle/),
+ * never under CLIENT_DIR, so they are not publicly reachable. The list
+ * is a whitelist: any name not here 404s.
+ */
+const DOODLE_PAGES: Record<string, { file: string; title: string }> = {
+  "sea-otters": { file: "sea-otters.jpg", title: "Sea Otters Holding Hands" },
+  "otter-pup": { file: "otter-pup.jpg", title: "Mother Otter and Pup" },
+  "letter-a-alligator": { file: "letter-a-alligator.jpg", title: "Letter A — Alligator" },
+  "elephant": { file: "elephant.jpg", title: "Elephant" },
+  "sea-turtle": { file: "sea-turtle.jpg", title: "Sea Turtle" },
+  "zuri-waving": { file: "zuri-waving.jpg", title: "Zuri Waving Hello" },
+};
+
+/**
+ * Fetch a user's Stripe subscriptions, normalized to SubscriptionLike
+ * with product NAMES resolved. Identity anchor: the Stripe customers
+ * recorded under the user's account email (our doodle checkout stamps
+ * customer_email with the account email, so the subscription's customer
+ * is always among them). The anchor in billing.ts then requires the
+ * doodle metadata + amount + interval + product name on top of that —
+ * a foreign product's subscription under any of these customers still
+ * verifies as nothing. Product names are resolved here (expanded object
+ * first, products.retrieve for a bare id) because the verifier fails
+ * closed on an unreadable name. Throws on Stripe failure — callers
+ * decide what a failed read means (the access seam fails closed to the
+ * stored state; it never invents access).
+ */
+async function fetchUserSubscriptions(user: User): Promise<SubscriptionLike[]> {
+  if (!stripe) return [];
+  const stripeClient = stripe;
+  const customers = await stripeClient.customers.list({ email: user.email, limit: 100 });
+  const out: SubscriptionLike[] = [];
+  for (const customer of customers.data) {
+    if (customer.deleted) continue;
+    const subs = await stripeClient.subscriptions.list({
+      customer: customer.id,
+      status: "all",
+      limit: 100,
+    });
+    for (const sub of subs.data) {
+      const items: SubscriptionLike["items"] = { data: [] };
+      for (const item of sub.items.data) {
+        let product: { name?: string | null } | string | null = null;
+        const raw = item.price?.product;
+        if (typeof raw === "object" && raw) {
+          product = { name: (raw as { name?: string }).name ?? null };
+        } else if (typeof raw === "string") {
+          try {
+            const p = await stripeClient.products.retrieve(raw);
+            product = { name: p.deleted ? null : p.name };
+          } catch {
+            product = raw; // unreadable name -> verifier fails closed
+          }
+        }
+        items.data!.push({
+          quantity: item.quantity,
+          price: item.price
+            ? {
+                unit_amount: item.price.unit_amount,
+                currency: item.price.currency,
+                recurring: item.price.recurring
+                  ? { interval: item.price.recurring.interval, interval_count: item.price.recurring.interval_count }
+                  : null,
+                product,
+              }
+            : null,
+        });
+      }
+      out.push({
+        id: sub.id,
+        status: sub.status,
+        customer: typeof sub.customer === "string" ? sub.customer : sub.customer?.id ?? null,
+        metadata: sub.metadata ?? {},
+        items,
+        // Newer Stripe API versions carry the period end on the item.
+        current_period_end: sub.items.data[0]?.current_period_end ?? null,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Doodle access sync (Dec 31, 2026): the per-user heal for the doodle
+ * subscription, shaped like reconcileEntitlements. Access ALWAYS reads
+ * from verified Stripe state (applyDoodleSubscriptionState in
+ * billing.ts) — the store's entitlement is a cache of the last verified
+ * read, and every access check re-verifies (throttled) before
+ * answering, so a cancellation or lapse lands within one throttle
+ * window and a webhook/sweep sync lands it sooner. A Stripe read
+ * failure changes NOTHING (returns the stored state): a transient error
+ * must neither grant nor revoke. `force` bypasses the throttle (the
+ * checkout return path). Returns the access state after syncing.
+ */
+const DOODLE_SYNC_MIN_INTERVAL_MS = 60 * 1000;
+const doodleSyncNextAllowedAtByUser = new Map<string, number>();
+
+async function syncDoodleAccess(
+  user: User,
+  via: "access" | "webhook" | "sweep" | "return",
+  force = false,
+): Promise<boolean> {
+  const stored = await store.hasEntitlement(user, DOODLE_SUBSCRIPTION.id);
+  if (!stripe) return stored;
+  const now = Date.now();
+  if (!force && now < (doodleSyncNextAllowedAtByUser.get(user.id) ?? 0)) return stored;
+  doodleSyncNextAllowedAtByUser.set(user.id, now + DOODLE_SYNC_MIN_INTERVAL_MS);
+  try {
+    const subs = await fetchUserSubscriptions(user);
+    const active = await applyDoodleSubscriptionState({ store }, user, subs);
+    if (active !== stored) {
+      console.log(
+        `[abisolawrites] doodle access ${active ? "GRANTED" : "REVOKED"} via ${via}: ${user.email}`,
+      );
+    }
+    return active;
+  } catch (err) {
+    // Failed read: clear the throttle so the next check retries, keep
+    // the stored state — never invent or destroy access on an error.
+    doodleSyncNextAllowedAtByUser.delete(user.id);
+    console.error(`[abisolawrites] doodle access sync (${via}) failed for ${user.email}`, err);
+    return stored;
+  }
+}
+
+/**
+ * Resolve the account a Stripe subscription event belongs to: the
+ * stamped metadata.userId first, then the subscription's customer
+ * email. Null when neither resolves to an account — the event then
+ * changes nothing here (the buyer's own next access check still syncs).
+ */
+async function userForSubscriptionEvent(sub: Stripe.Subscription): Promise<User | null> {
+  const stamped = sub.metadata?.userId;
+  if (stamped) {
+    const byId = await store.findUserById(stamped);
+    if (byId) return byId;
+  }
+  if (!stripe) return null;
+  const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer?.id;
+  if (!customerId) return null;
+  try {
+    const customer = await stripe.customers.retrieve(customerId);
+    if (!customer.deleted && customer.email) {
+      return store.findUserByEmail(normalizeEmail(customer.email));
+    }
+  } catch {
+    /* fall through: unresolvable event */
+  }
+  return null;
 }
 
 /**
@@ -387,12 +552,13 @@ interface SweepSummary {
   scanned: number;
   bookSessions: number;
   grants: string[];
+  doodleSyncs: number;
 }
 
 let sweepInFlight = false;
 
 async function sweepCompletedSessions(trigger: string): Promise<SweepSummary> {
-  const summary: SweepSummary = { scanned: 0, bookSessions: 0, grants: [] };
+  const summary: SweepSummary = { scanned: 0, bookSessions: 0, grants: [], doodleSyncs: 0 };
   if (!stripe) {
     console.log(`[abisolawrites] entitlement sweep (${trigger}): skipped — Stripe not configured`);
     return summary;
@@ -431,9 +597,27 @@ async function sweepCompletedSessions(trigger: string): Promise<SweepSummary> {
         console.error(`[abisolawrites] sweep grant failed for session ${s.id}`, err);
       }
     }
+    // Doodle Club pass over the same scan: completed SUBSCRIPTION
+    // checkouts carrying the doodle itemId re-sync their buyer's access
+    // from Stripe's subscription records — the backstop that revokes a
+    // lapsed membership (and restores a renewed one) even if the
+    // subscriber never visits and no subscription webhook landed.
+    const doodleSyncedUsers = new Set<string>();
+    for (const s of sessions) {
+      if (s.mode !== "subscription" || s.metadata?.itemId !== DOODLE_SUBSCRIPTION.id) continue;
+      const userId = s.client_reference_id || s.metadata?.userId || "";
+      const buyer = userId
+        ? await store.findUserById(userId)
+        : await store.findUserByEmail(sessionEmailOf(s as unknown as CheckoutSessionLike));
+      if (!buyer || doodleSyncedUsers.has(buyer.id)) continue;
+      doodleSyncedUsers.add(buyer.id);
+      await syncDoodleAccess(buyer, "sweep", true);
+      summary.doodleSyncs++;
+    }
     console.log(
       `[abisolawrites] entitlement sweep (${trigger}): scanned ${summary.scanned} complete sessions, ` +
-      `${summary.bookSessions} book sessions, ${summary.grants.length} new grants` +
+      `${summary.bookSessions} book sessions, ${summary.grants.length} new grants, ` +
+      `${summary.doodleSyncs} doodle syncs` +
       (summary.grants.length ? `: ${summary.grants.join("; ")}` : ""),
     );
   } catch (err) {
@@ -487,7 +671,32 @@ async function main() {
         STRIPE_WEBHOOK_SECRETS,
       );
       if (event.type === "checkout.session.completed") {
-        await grantFromCheckoutSession(event.data.object as Stripe.Checkout.Session, "webhook");
+        const session = event.data.object as Stripe.Checkout.Session;
+        // Book grants: subscription-mode sessions verify as nothing
+        // under the book anchor and grant nothing (unchanged).
+        await grantFromCheckoutSession(session, "webhook");
+        // Doodle Club: a completed SUBSCRIPTION checkout syncs that
+        // buyer's doodle access from Stripe's own subscription records.
+        if (session.mode === "subscription" && session.metadata?.itemId === DOODLE_SUBSCRIPTION.id) {
+          const userId = session.client_reference_id || session.metadata?.userId || "";
+          const buyer = userId
+            ? await store.findUserById(userId)
+            : await store.findUserByEmail(sessionEmailOf(session as unknown as CheckoutSessionLike));
+          if (buyer) await syncDoodleAccess(buyer, "webhook", true);
+        }
+      } else if (
+        event.type === "customer.subscription.created" ||
+        event.type === "customer.subscription.updated" ||
+        event.type === "customer.subscription.deleted"
+      ) {
+        // Doodle Club lifecycle: a subscribe, renewal, cancel, or lapse
+        // re-syncs the owner's access through the same verified seam.
+        // Foreign products' subscription events resolve to an account
+        // too, but their subscriptions fail the doodle anchor inside
+        // the sync, so they can only ever REMOVE doodle access the
+        // anchor no longer supports — never grant it.
+        const buyer = await userForSubscriptionEvent(event.data.object as Stripe.Subscription);
+        if (buyer) await syncDoodleAccess(buyer, "webhook", true);
       }
       res.json({ received: true });
     } catch (err) {
@@ -512,6 +721,10 @@ async function main() {
       signInEnabled: true,
       authEnabled: true,
       bookCheckoutEnabled: BOOK_CHECKOUT_ENABLED,
+      // Doodle Club subscribe path: live only when the owner's flag is
+      // on AND Stripe is configured — otherwise the subscribe button
+      // lands on the honest "checkout is being reconnected" notice.
+      doodleCheckoutEnabled: DOODLE_CHECKOUT_ENABLED && stripe !== null,
     });
   });
 
@@ -613,6 +826,156 @@ async function main() {
       user: { email: user.email },
       entitlements: entitlements.map((e) => e.bookId),
     });
+  });
+
+  // ------------------------------------------------ Zuri Kids Doodle Club
+  // The doodle area's API (Dec 31, 2026). Access is membership in the
+  // Doodle Club subscription, verified against Stripe's own records by
+  // the anchor in billing.ts — every route below re-syncs (throttled)
+  // before answering, so what Stripe says NOW is what the caller gets.
+  const doodleCheckoutEnabledNow = (): boolean => DOODLE_CHECKOUT_ENABLED && stripe !== null;
+
+  app.get("/api/doodle/access", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const user = await currentUser(req);
+    if (!user) {
+      res.status(401).json({ error: "sign_in_required", subscribed: false });
+      return;
+    }
+    const subscribed = await syncDoodleAccess(user, "access");
+    res.json({
+      subscribed,
+      checkoutEnabled: doodleCheckoutEnabledNow(),
+      priceCents: DOODLE_SUBSCRIPTION.amountCents,
+      // The outline pages a subscriber can color — names + titles only;
+      // the images themselves come from the gated route below.
+      pages: Object.entries(DOODLE_PAGES).map(([name, p]) => ({ name, title: p.title })),
+    });
+  });
+
+  // Start the $3.88/month subscription checkout. Signed-in only: the
+  // session is stamped with the account (client_reference_id +
+  // metadata on BOTH the session and the subscription it creates), so
+  // the webhook/access sync can tie the subscription back to this
+  // account. Inline price_data like the books — no pre-created Stripe
+  // Price — so the durable identity is the anchor in billing.ts
+  // (metadata itemId + 388¢ + monthly + product name). A balance is due
+  // at subscribe time, so Stripe collects a card; no trial was asked
+  // for, so none is set.
+  app.post("/api/doodle/checkout", async (req, res) => {
+    const user = await currentUser(req);
+    if (!user) {
+      res.status(401).json({ error: "sign_in_required" });
+      return;
+    }
+    if (!DOODLE_CHECKOUT_ENABLED) {
+      res.status(403).json({ error: "doodle_checkout_disabled" });
+      return;
+    }
+    if (!stripe) {
+      // Honest seam: no keys yet -> no fake checkout, no fake success.
+      res.status(503).json({ error: "checkout_unavailable" });
+      return;
+    }
+    // Already a member? Don't sell a second subscription — send them
+    // back to the (already open) doodle pad instead.
+    if (await syncDoodleAccess(user, "access")) {
+      res.json({ alreadySubscribed: true, url: `${SITE_URL}${DOODLE_SUBSCRIPTION.returnPath}` });
+      return;
+    }
+    try {
+      const session = await stripe.checkout.sessions.create({
+        mode: "subscription",
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "usd",
+              unit_amount: DOODLE_SUBSCRIPTION.amountCents,
+              recurring: { interval: DOODLE_SUBSCRIPTION.interval },
+              product_data: { name: DOODLE_SUBSCRIPTION.name, description: DOODLE_SUBSCRIPTION.description },
+            },
+          },
+        ],
+        client_reference_id: user.id,
+        customer_email: user.email,
+        metadata: { itemId: DOODLE_SUBSCRIPTION.id, userId: user.id, email: user.email },
+        subscription_data: {
+          metadata: { itemId: DOODLE_SUBSCRIPTION.id, userId: user.id, email: user.email },
+        },
+        success_url: `${SITE_URL}${DOODLE_SUBSCRIPTION.returnPath}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${SITE_URL}${DOODLE_SUBSCRIPTION.returnPath}?checkout=cancelled`,
+      });
+      res.json({ url: session.url });
+    } catch {
+      res.status(502).json({ error: "Stripe could not start checkout. Please try again shortly." });
+    }
+  });
+
+  // Instant access on the doodle checkout return: the subscriber lands
+  // back on /doodle with ?checkout=success&session_id=cs_… and the page
+  // posts the id here. confirmDoodleCheckoutReturn (billing.ts) reads
+  // the session back from Stripe, requires subscription mode + doodle
+  // metadata + identity match, then syncs access from the subscription
+  // records themselves — the pad opens on the FIRST view.
+  app.post("/api/doodle/confirm", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const user = await currentUser(req);
+    if (!user) {
+      res.status(401).json({ error: "sign_in_required" });
+      return;
+    }
+    const sessionId = (req.body as { sessionId?: unknown } | undefined)?.sessionId;
+    if (typeof sessionId !== "string" || sessionId.length === 0) {
+      res.status(400).json({ error: "session_id_required" });
+      return;
+    }
+    const outcome = await confirmDoodleCheckoutReturn(
+      {
+        store,
+        retrieveSession,
+        fetchSubscriptions: stripe ? (u) => fetchUserSubscriptions(u) : null,
+      },
+      sessionId,
+      user,
+    );
+    const subscribed =
+      outcome.status === "subscribed" ? true : await syncDoodleAccess(user, "return");
+    res.json({ subscribed, user: { email: user.email } });
+  });
+
+  // Outline coloring pages — subscribers only. Same protection shape as
+  // the PDF download route: signed-in + verified membership (one sync
+  // attempt before refusing), bytes streamed from DOWNLOADS_DIR/doodle,
+  // which is never statically served.
+  app.get("/api/doodle/pages/:name", async (req, res) => {
+    const entry = DOODLE_PAGES[req.params.name];
+    if (!entry) {
+      res.status(404).json({ error: "Unknown coloring page." });
+      return;
+    }
+    const user = await currentUser(req);
+    if (!user) {
+      res.status(401).json({ error: "Sign in to open the Doodle Club." });
+      return;
+    }
+    if (!(await syncDoodleAccess(user, "access"))) {
+      res.status(403).json({ error: "Coloring pages come with a Doodle Club membership." });
+      return;
+    }
+    const filePath = path.join(DOWNLOADS_DIR, "doodle", entry.file);
+    let size: number;
+    try {
+      size = (await stat(filePath)).size;
+    } catch {
+      console.error(`[abisolawrites] doodle page file missing: ${filePath}`);
+      res.status(500).json({ error: "That coloring page is not available right now." });
+      return;
+    }
+    res.setHeader("Content-Type", "image/jpeg");
+    res.setHeader("Content-Length", String(size));
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    createReadStream(filePath).pipe(res);
   });
 
   // ------------------------------------------------------- chapter delivery
@@ -969,7 +1332,8 @@ async function main() {
   app.listen(PORT, () => {
     console.log(
       `[abisolawrites] listening on :${PORT} (store ${store.kind}, checkout ${stripe ? "enabled" : "in reconnect mode"}, ` +
-      `book checkout ${BOOK_CHECKOUT_ENABLED ? "ENABLED" : "disabled"}, email sign-in enabled, google sign-in not connected)`,
+      `book checkout ${BOOK_CHECKOUT_ENABLED ? "ENABLED" : "disabled"}, ` +
+      `doodle checkout ${DOODLE_CHECKOUT_ENABLED && stripe ? "ENABLED" : "disabled"}, email sign-in enabled, google sign-in not connected)`,
     );
     // Boot sweep: heal every completed book purchase ~15s after boot,
     // whether or not its buyer ever triggers the per-user reconcile.

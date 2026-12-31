@@ -51,6 +51,44 @@ npm start          # http://localhost:3000
 # or dev-style: PORT=3100 node dist/server.js
 ```
 
+## Zuri Kids Doodle Club (Dec 31, 2026)
+
+- **Route:** `/doodle` — a kids' finger-coloring pad (Pointer-Events
+  canvas, 14 colors, 3 brush sizes, eraser, undo, clear, save-as-PNG)
+  plus six outline coloring pages extracted from the Book 1 PDF into
+  `server/assets/doodle/` (copied to `dist/downloads/doodle/` at build;
+  streamed ONLY to verified subscribers via `GET /api/doodle/pages/:name`,
+  never statically served). Nav: "Doodle Club" in the header + a card on
+  the home page next to the book grid.
+- **Subscription:** $3.88/month, Stripe Checkout in **subscription mode**
+  with inline `price_data` (no pre-created Price), product name
+  **"Zuri Kids Doodle Club"**, catalog id `doodleclub`
+  (`DOODLE_SUBSCRIPTION` in `server/src/catalog.ts`). No trial; a card
+  is collected because $3.88 is due at subscribe time.
+- **Anchor (the doodle twin of the book anchor):** access is granted
+  ONLY by `verifyDoodleSubscription` in `server/src/billing.ts` —
+  subscription status active/trialing + `metadata.itemId === "doodleclub"`
+  + exactly one item, quantity 1, 388¢ USD, recurring monthly, and the
+  EXPANDED product name "Zuri Kids Doodle Club". Every path (webhook
+  subscription events + doodle checkout completion, per-user access
+  check, checkout return confirm, interval sweep) funnels through
+  `applyDoodleSubscriptionState`, which reconciles the store's
+  `doodleclub` entitlement with Stripe's current truth — **a
+  cancelled/lapsed subscription is revoked on the next sync.** Foreign
+  subscriptions on the shared account (CryptoBagTracker, Kovala…)
+  verify false and grant nothing; the billing harness covers this
+  (section "zuri kids doodle club").
+- **Flag:** `DOODLE_CHECKOUT_ENABLED` in `catalog.ts` (default `true`)
+  AND Stripe env present — otherwise the subscribe button lands on the
+  same `/checkout-unavailable` "being reconnected" notice as the books.
+  The book flag and book billing paths are untouched.
+- **Live state at delivery (Dec 31, 2026):** code-complete and verified
+  locally (build + typecheck + harness + live HTTP checks). The
+  production Stripe env state is the owner's: if `STRIPE_SECRET_KEY` is
+  absent in production, the page serves the paywall landing with the
+  honest reconnect notice and nobody can subscribe yet — same seam as
+  the books.
+
 ## Delivery system state (Oct 27, 2026)
 
 - **Billing anchor (redo, Nov 5, 2026 — owner order "Redo billing for ALL"):** all of Layla's apps share ONE Stripe account, so entitlement grants are now anchored to THIS product in `server/src/billing.ts`: a completed Checkout Session grants a book ONLY after verification against Stripe's own records — mode "payment", status complete, payment_status paid/no_payment_required, metadata.itemId naming a catalog book, AND the session's line items read back from Stripe matching the catalog item exactly (one item, qty 1, catalog amount in USD, catalog product name). Checkout builds sessions with inline `price_data` (no pre-created Stripe Price objects exist for these books), so the line-item match is the price anchor. Webhook, per-user reconcile, and the global sweep all funnel through the same verified grant — foreign-product sessions (subscriptions, CryptoAlerts, Kovala) grant nothing here. Refund rule (unchanged): refunds/chargebacks do NOT revoke lifetime access; only `/api/admin/revoke` removes it. Manual comps via `/api/admin/grant` (source "manual", ADMIN_TOKEN) are untouched. `/healthz` carries a `build` tag so deploys are provable. Harness: `node scripts/run-billing-tests.mjs`.

@@ -85,6 +85,41 @@ export const BOOKING_ITEM_IDS: ReadonlySet<string> = new Set([
   "booking-1to1",
 ]);
 
+// ---------------------------------------------------------------------------
+// Zuri Kids Doodle Club (added Dec 31, 2026): the site's ONE subscription
+// product — a kids' finger-coloring area at /doodle, $3.88/month. It is
+// deliberately NOT a CATALOG entry and NOT in BOOK_ITEM_IDS: the book
+// checkout (/api/checkout, payment mode) and the book grant anchor never
+// see it. It has its own checkout endpoint (/api/doodle/checkout,
+// subscription mode) and its own anchor in billing.ts
+// (verifyDoodleSubscription): an active/trialing Stripe subscription
+// whose ONE item is exactly this amount, monthly, under this product
+// name, carrying this id in its metadata. Because every app shares one
+// Stripe account, that anchor is the whole ballgame — a CryptoBagTracker
+// or Kovala subscription at any price grants NOTHING here.
+//
+// Doodle checkout gate, same style as BOOK_CHECKOUT_ENABLED: the flag
+// below is the owner's kill switch, and the endpoint ADDITIONALLY
+// requires Stripe to be configured — with no STRIPE_SECRET_KEY the
+// subscribe button lands on the same honest "checkout is being
+// reconnected" notice as every other product (see /api/config's
+// doodleCheckoutEnabled, which ANDs the two). A balance is due ($3.88)
+// at subscribe time, so Stripe collects a card — the owner's card rule
+// is satisfied. No free trial: Makarios did not ask for one.
+export const DOODLE_CHECKOUT_ENABLED = true;
+
+export const DOODLE_SUBSCRIPTION = {
+  /** Entitlement id recorded in the store while a subscription is live. */
+  id: "doodleclub",
+  /** Stripe product name (inline product_data) — part of the anchor. */
+  name: "Zuri Kids Doodle Club",
+  description:
+    "A finger-coloring doodle pad for kids: bright colors, big brushes, and Zuri Kids coloring pages to color in. New pages over time. Cancel any time.",
+  amountCents: 388,
+  interval: "month" as const,
+  returnPath: "/doodle",
+};
+
 export const CATALOG: Record<string, CatalogItem> = {
   doors1: {
     id: "doors1",

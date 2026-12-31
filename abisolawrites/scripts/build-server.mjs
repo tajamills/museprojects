@@ -35,4 +35,15 @@ for (const name of ["zuri-kids-coloring-book-1.pdf", "zuri-kids-coloring-book-2.
   await cp(path.join(root, "server", "assets", name), path.join(downloadsDir, name));
 }
 
+// Doodle Club outline coloring pages (Dec 31, 2026): line art extracted
+// from the Zuri Kids coloring-book PDF into server/assets/doodle/,
+// copied beside the PDFs (dist/downloads/doodle/) for the same reason —
+// GET /api/doodle/pages/:name streams them to verified subscribers
+// only; they must never land in dist/client/.
+const doodleDir = path.join(downloadsDir, "doodle");
+await mkdir(doodleDir, { recursive: true });
+for (const name of ["sea-otters.jpg", "otter-pup.jpg", "letter-a-alligator.jpg", "elephant.jpg", "sea-turtle.jpg", "zuri-waving.jpg"]) {
+  await cp(path.join(root, "server", "assets", "doodle", name), path.join(doodleDir, name));
+}
+
 console.log("[build:server] dist/server.js ready");

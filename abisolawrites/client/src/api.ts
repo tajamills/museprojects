@@ -4,6 +4,7 @@ export interface SiteConfig {
   signInEnabled: boolean;
   authEnabled: boolean;
   bookCheckoutEnabled: boolean;
+  doodleCheckoutEnabled: boolean;
 }
 
 const FALLBACK_CONFIG: SiteConfig = {
@@ -11,6 +12,7 @@ const FALLBACK_CONFIG: SiteConfig = {
   signInEnabled: false,
   authEnabled: false,
   bookCheckoutEnabled: false,
+  doodleCheckoutEnabled: false,
 };
 
 let configPromise: Promise<SiteConfig> | null = null;
@@ -209,5 +211,94 @@ export async function saveWorksheetState(bookId: string, state: WorksheetState):
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+// ------------------------------------------------- Zuri Kids Doodle Club
+export interface DoodlePageInfo {
+  name: string;
+  title: string;
+}
+
+export interface DoodleAccess {
+  /** True only when the server verified a live Doodle Club subscription. */
+  subscribed: boolean;
+  /** Whether the subscribe path is live (flag on + Stripe configured). */
+  checkoutEnabled: boolean;
+  priceCents: number;
+  pages: DoodlePageInfo[];
+}
+
+/**
+ * The doodle area's access state, straight from the server (which
+ * re-verifies against Stripe before answering). Null when signed out
+ * (401) or the call failed — the page treats both as "not a member"
+ * but keeps the signed-out landing for the 401 case via useMe.
+ */
+export async function fetchDoodleAccess(): Promise<DoodleAccess | null> {
+  try {
+    const res = await fetch("/api/doodle/access", { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Partial<DoodleAccess>;
+    return {
+      subscribed: data.subscribed === true,
+      checkoutEnabled: data.checkoutEnabled === true,
+      priceCents: typeof data.priceCents === "number" ? data.priceCents : 388,
+      pages: Array.isArray(data.pages) ? data.pages : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Start the $3.88/month Doodle Club subscription checkout. Mirrors
+ * startCheckout: on success the browser leaves for Stripe; anything
+ * else returns "unavailable" so the caller routes to the honest notice
+ * page — never a fake success.
+ */
+export async function startDoodleCheckout(): Promise<"redirecting" | "unavailable"> {
+  try {
+    const res = await fetch("/api/doodle/checkout", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    if (!res.ok) return "unavailable";
+    const data = (await res.json()) as { url?: string };
+    if (data.url) {
+      window.location.assign(data.url);
+      return "redirecting";
+    }
+    return "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
+/**
+ * Instant access on the doodle checkout return: hand the server the
+ * Stripe session id from the success URL; it verifies the session and
+ * the subscription against Stripe itself. Returns the fresh access
+ * state, or null when the call itself failed (caller may retry).
+ */
+export async function confirmDoodleCheckout(sessionId: string): Promise<DoodleAccess | null> {
+  try {
+    const res = await fetch("/api/doodle/confirm", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify({ sessionId }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { subscribed?: boolean };
+    if (data.subscribed === true) {
+      // Freshly verified by the confirm — refetch the full access
+      // payload (page list, flags) for the pad.
+      return fetchDoodleAccess();
+    }
+    return { subscribed: false, checkoutEnabled: false, priceCents: 388, pages: [] };
+  } catch {
+    return null;
   }
 }

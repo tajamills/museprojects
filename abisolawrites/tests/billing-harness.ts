@@ -4,16 +4,21 @@
 // fixtures. Bundled+run by scripts/run-billing-tests.mjs; DATA_FILE must
 // point at a throwaway path.
 import {
+  applyDoodleSubscriptionState,
   collectSessions,
   confirmCheckoutReturn,
+  confirmDoodleCheckoutReturn,
   constructEventWithSecrets,
   grantVerifiedCheckoutSession,
   parseWebhookSecrets,
   sessionMatchesUser,
   verifyAbisolaBookSession,
+  verifyDoodleSubscription,
   type CheckoutSessionLike,
   type LineItemLike,
+  type SubscriptionLike,
 } from "../server/src/billing.js";
+import { DOODLE_SUBSCRIPTION } from "../server/src/catalog.js";
 import { createStore, type Store } from "../server/src/store.js";
 
 let failures = 0;
@@ -538,6 +543,145 @@ async function main() {
   check("buyer Z owns exactly the two coloring books",
     JSON.stringify(await booksOf(store, z.id, z.email)) === JSON.stringify(["zuricoloring1", "zuricoloring2"]),
     (await booksOf(store, z.id, z.email)).join(","));
+
+  // ---------------------------------------------------------------
+  // ZURI KIDS DOODLE CLUB (Dec 31, 2026): a $3.88/month SUBSCRIPTION on
+  // the same shared Stripe account. The anchor is the subscription
+  // itself: metadata.itemId "doodleclub" + status active/trialing +
+  // exactly one item, quantity 1, $3.88 USD, recurring monthly, product
+  // name "Zuri Kids Doodle Club" read back from Stripe. THE incident
+  // test: a foreign-product subscription (CryptoAlerts $8.88/mo — the
+  // exact shape that once leaked across products) must verify FALSE
+  // and grant NOTHING here. Access is a live reconcile: when no
+  // subscription verifies, applyDoodleSubscriptionState REVOKES the
+  // entitlement — a lapsed membership loses the pad.
+  console.log("zuri kids doodle club (subscription, $3.88/mo):");
+  const doodleItem = (over: Partial<{ unit_amount: number; currency: string; interval: string; interval_count: number; name: string; quantity: number }> = {}): SubscriptionLike["items"] => ({
+    data: [
+      {
+        quantity: over.quantity ?? 1,
+        price: {
+          unit_amount: over.unit_amount ?? DOODLE_SUBSCRIPTION.amountCents,
+          currency: over.currency ?? "usd",
+          recurring: { interval: over.interval ?? "month", interval_count: over.interval_count ?? 1 },
+          product: { name: over.name ?? DOODLE_SUBSCRIPTION.name },
+        },
+      },
+    ],
+  });
+  const doodleSub = (id: string, userId: string, over: Partial<SubscriptionLike> = {}): SubscriptionLike => ({
+    id,
+    status: "active",
+    metadata: { itemId: DOODLE_SUBSCRIPTION.id, userId },
+    items: doodleItem(),
+    ...over,
+  });
+
+  // Anchor unit checks — the pure verifier against Stripe-shaped subs.
+  const anchorUser = await store.createUser("doodle-anchor@example.com", "hash");
+  check("anchor: genuine Doodle Club subscription verifies",
+    verifyDoodleSubscription(doodleSub("sub_d_ok", anchorUser.id)) === true);
+  check("anchor: trialing Doodle Club subscription verifies",
+    verifyDoodleSubscription(doodleSub("sub_d_trial", anchorUser.id, { status: "trialing" })) === true);
+  check("anchor: FOREIGN CryptoAlerts subscription ($8.88/mo) does NOT verify",
+    verifyDoodleSubscription({
+      id: "sub_foreign_cryptoalerts", status: "active",
+      metadata: { itemId: "cryptoalerts" },
+      items: doodleItem({ unit_amount: 888, name: "CryptoAlerts" }),
+    }) === false);
+  check("anchor: foreign subscription wearing doodle metadata at $8.88 does NOT verify",
+    verifyDoodleSubscription(doodleSub("sub_d_amt", anchorUser.id, { items: doodleItem({ unit_amount: 888 }) })) === false);
+  check("anchor: right amount but a foreign product name does NOT verify",
+    verifyDoodleSubscription(doodleSub("sub_d_name", anchorUser.id, { items: doodleItem({ name: "Kovala Plan" }) })) === false);
+  check("anchor: yearly interval does NOT verify",
+    verifyDoodleSubscription(doodleSub("sub_d_year", anchorUser.id, { items: doodleItem({ interval: "year" }) })) === false);
+  check("anchor: cancelled subscription does NOT verify",
+    verifyDoodleSubscription(doodleSub("sub_d_cancelled", anchorUser.id, { status: "canceled" })) === false);
+  check("anchor: past_due subscription does NOT verify",
+    verifyDoodleSubscription(doodleSub("sub_d_pastdue", anchorUser.id, { status: "past_due" })) === false);
+  check("anchor: missing doodle metadata does NOT verify",
+    verifyDoodleSubscription(doodleSub("sub_d_meta", anchorUser.id, { metadata: {} })) === false);
+  check("anchor: unexpanded product id does NOT verify",
+    verifyDoodleSubscription({
+      id: "sub_d_unexpanded", status: "active",
+      metadata: { itemId: DOODLE_SUBSCRIPTION.id, userId: anchorUser.id },
+      items: { data: [{ quantity: 1, price: { unit_amount: 388, currency: "usd", recurring: { interval: "month", interval_count: 1 }, product: "prod_123" } }] },
+    }) === false);
+  check("anchor: two items does NOT verify",
+    verifyDoodleSubscription(doodleSub("sub_d_two", anchorUser.id, {
+      items: { data: [...(doodleItem()?.data ?? []), ...(doodleItem()?.data ?? [])] },
+    })) === false);
+  check("anchor: quantity 2 does NOT verify",
+    verifyDoodleSubscription(doodleSub("sub_d_qty", anchorUser.id, { items: doodleItem({ quantity: 2 }) })) === false);
+
+  // State seam: grant on verified, revoke when nothing verifies.
+  const dm = await store.createUser("doodle-member@example.com", "hash");
+  check("member with no subscriptions has no doodle access",
+    (await applyDoodleSubscriptionState({ store }, dm, [])) === false &&
+      (await store.hasEntitlement(dm, DOODLE_SUBSCRIPTION.id)) === false);
+  check("foreign subscription alone grants NO doodle access (the incident test)",
+    (await applyDoodleSubscriptionState({ store }, dm, [
+      { id: "sub_foreign2", status: "active", metadata: { itemId: "cryptoalerts" }, items: doodleItem({ unit_amount: 888, name: "CryptoAlerts" }) },
+    ])) === false && (await store.hasEntitlement(dm, DOODLE_SUBSCRIPTION.id)) === false);
+  check("genuine subscription grants doodle access",
+    (await applyDoodleSubscriptionState({ store }, dm, [doodleSub("sub_d_live", dm.id)])) === true &&
+      (await store.hasEntitlement(dm, DOODLE_SUBSCRIPTION.id)) === true);
+  check("re-sync with the same live subscription keeps access (idempotent)",
+    (await applyDoodleSubscriptionState({ store }, dm, [doodleSub("sub_d_live", dm.id)])) === true);
+  check("subscription stamped for ANOTHER user grants nothing and revokes",
+    (await applyDoodleSubscriptionState({ store }, dm, [doodleSub("sub_d_other", "someone-else")])) === false &&
+      (await store.hasEntitlement(dm, DOODLE_SUBSCRIPTION.id)) === false);
+  check("re-subscribing restores access",
+    (await applyDoodleSubscriptionState({ store }, dm, [doodleSub("sub_d_live2", dm.id)])) === true);
+  check("cancelled subscription revokes access on the next sync (lapse loses the pad)",
+    (await applyDoodleSubscriptionState({ store }, dm, [doodleSub("sub_d_live2", dm.id, { status: "canceled" })])) === false &&
+      (await store.hasEntitlement(dm, DOODLE_SUBSCRIPTION.id)) === false);
+  check("owning BOOKS never implies doodle access (buyer Z holds both coloring books, no doodle)",
+    (await store.hasEntitlement(z, DOODLE_SUBSCRIPTION.id)) === false &&
+      (await applyDoodleSubscriptionState({ store }, z, [])) === false);
+
+  // Checkout return: instant access, as strict as the book twin.
+  const de = await store.createUser("doodle-buyer@example.com", "hash");
+  const doodleSession: CheckoutSessionLike = {
+    id: "cs_doodle_ok", mode: "subscription", status: "complete", payment_status: "paid",
+    client_reference_id: de.id,
+    metadata: { itemId: DOODLE_SUBSCRIPTION.id, userId: de.id, email: de.email },
+    customer_details: { email: de.email },
+  };
+  const bookSessionForE: CheckoutSessionLike = {
+    id: "cs_e_book", mode: "payment", status: "complete", payment_status: "paid",
+    client_reference_id: de.id,
+    metadata: { itemId: "fbguide", userId: de.id, email: de.email },
+    customer_details: { email: de.email },
+  };
+  const doodleReturnDeps = {
+    store,
+    retrieveSession: async (sid: string): Promise<CheckoutSessionLike | null> =>
+      sid === doodleSession.id ? doodleSession : sid === bookSessionForE.id ? bookSessionForE : null,
+    fetchSubscriptions: async (): Promise<SubscriptionLike[]> => [doodleSub("sub_e_live", de.id)],
+  };
+  const dRet1 = await confirmDoodleCheckoutReturn(doodleReturnDeps, doodleSession.id, de);
+  check("doodle checkout return grants instantly (subscribed, granted)",
+    dRet1.status === "subscribed" && dRet1.granted === true);
+  check("buyer E holds the doodle entitlement after the return confirm",
+    (await store.hasEntitlement(de, DOODLE_SUBSCRIPTION.id)) === true);
+  const dRet2 = await confirmDoodleCheckoutReturn(doodleReturnDeps, doodleSession.id, de);
+  check("re-confirm of the doodle return: subscribed, deduped (granted=false)",
+    dRet2.status === "subscribed" && dRet2.granted === false);
+  check("a BOOK session at the doodle return grants nothing",
+    (await confirmDoodleCheckoutReturn(doodleReturnDeps, bookSessionForE.id, de)).status === "rejected");
+  check("forged doodle session id grants nothing",
+    (await confirmDoodleCheckoutReturn(doodleReturnDeps, "cs_live_forged999", de)).status === "rejected");
+  check("malformed doodle session id grants nothing",
+    (await confirmDoodleCheckoutReturn(doodleReturnDeps, "doodleclub", de)).status === "rejected");
+  check("no Stripe configured: doodle return confirm grants nothing",
+    (await confirmDoodleCheckoutReturn({ ...doodleReturnDeps, retrieveSession: null }, doodleSession.id, de)).status === "rejected");
+  const f2 = await store.createUser("doodle-stranger@example.com", "hash");
+  check("another user's doodle session confirms nothing for the presenter",
+    (await confirmDoodleCheckoutReturn(doodleReturnDeps, doodleSession.id, f2)).status === "rejected" &&
+      (await store.hasEntitlement(f2, DOODLE_SUBSCRIPTION.id)) === false);
+  check("session verifies but NO live subscription behind it: rejected (no grant on session alone)",
+    (await confirmDoodleCheckoutReturn({ ...doodleReturnDeps, fetchSubscriptions: async () => [] }, doodleSession.id, de)).status === "rejected");
 
   console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
   process.exit(failures === 0 ? 0 : 1);
